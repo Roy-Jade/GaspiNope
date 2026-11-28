@@ -2,16 +2,16 @@
 
 Lire uniquement les documents utiles à la tâche en cours.
 
-| Besoin | Document |
-|---|---|
-| Comprendre le but, le périmètre V1 et ce qui est exclu | [product/vision.md](product/vision.md) |
-| Vocabulaire métier (produit, exemplaire, emplacement…) | [product/glossary.md](product/glossary.md) |
-| Stack, modèle de données, déploiement | [architecture/overview.md](architecture/overview.md) |
-| Savoir pourquoi un choix a été fait | [decisions/README.md](decisions/README.md) (index des ADR) |
-| Façon de travailler (blocs, TDD, agents, garde-fous) | [conventions/workflow.md](conventions/workflow.md) |
-| Définition d'un agent | [`.claude/agents/`](../.claude/agents/) |
-| Conventions de code, tests, commits | [conventions/README.md](conventions/README.md) |
-| Travailler sur un bloc précis | [blocks/README.md](blocks/README.md) |
+| Besoin                                                 | Document                                                   |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| Comprendre le but, le périmètre V1 et ce qui est exclu | [product/vision.md](product/vision.md)                     |
+| Vocabulaire métier (produit, exemplaire, emplacement…) | [product/glossary.md](product/glossary.md)                 |
+| Stack, modèle de données, déploiement                  | [architecture/overview.md](architecture/overview.md)       |
+| Savoir pourquoi un choix a été fait                    | [decisions/README.md](decisions/README.md) (index des ADR) |
+| Façon de travailler (blocs, TDD, agents, garde-fous)   | [conventions/workflow.md](conventions/workflow.md)         |
+| Définition d'un agent                                  | [`.claude/agents/`](../.claude/agents/)                    |
+| Conventions de code, tests, commits                    | [conventions/README.md](conventions/README.md)             |
+| Travailler sur un bloc précis                          | [blocks/README.md](blocks/README.md)                       |
 
 ## Organisation
 

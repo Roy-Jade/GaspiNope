@@ -14,6 +14,6 @@ Une fois le bloc fermé, ces fichiers sont des archives : on ne les modifie plus
 
 À définir (découpage en blocs à venir).
 
-| N° | Bloc | Statut |
-|---|---|---|
-| — | — | — |
+| N°  | Bloc | Statut |
+| --- | ---- | ------ |
+| —   | —    | —      |

@@ -9,13 +9,13 @@
 
 ## Nommage
 
-| Élément | Convention | Exemple |
-|---|---|---|
-| Fichier | `kebab-case.ts` | `item-service.ts` |
-| Composant React (fichier et nom) | `PascalCase.tsx` | `ItemList.tsx` |
-| Variable, fonction | `camelCase` | `expiresOn`, `markAsConsumed()` |
-| Type, interface, classe | `PascalCase` | `Item`, `LocationRepository` |
-| Constante globale | `UPPER_SNAKE_CASE` | `DEFAULT_ALERT_DAYS` |
+| Élément                          | Convention         | Exemple                         |
+| -------------------------------- | ------------------ | ------------------------------- |
+| Fichier                          | `kebab-case.ts`    | `item-service.ts`               |
+| Composant React (fichier et nom) | `PascalCase.tsx`   | `ItemList.tsx`                  |
+| Variable, fonction               | `camelCase`        | `expiresOn`, `markAsConsumed()` |
+| Type, interface, classe          | `PascalCase`       | `Item`, `LocationRepository`    |
+| Constante globale                | `UPPER_SNAKE_CASE` | `DEFAULT_ALERT_DAYS`            |
 
 ## Structure — par fonctionnalité
 

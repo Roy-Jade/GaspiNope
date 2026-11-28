@@ -20,29 +20,36 @@ Un seul fichier : `docs/blocks/NN-nom-du-bloc/mapping.md` (en français), struct
 # Bloc NN — Nom
 
 ## Objectif
+
 Ce que le bloc apporte, en deux ou trois phrases.
 
 ## Périmètre
+
 - Inclus : …
 - Exclu (et où ça sera traité) : …
 
 ## Impacts
+
 - Modèle de données : tables / colonnes / migrations.
 - API : routes ajoutées ou modifiées (méthode, chemin, entrée, sortie, erreurs).
 - Interface : écrans, composants, parcours.
 - Configuration : nouvelles variables d'environnement.
 
 ## Nouvelles dépendances
+
 Pour chacune : besoin, alternatives (dont « sans dépendance »), maintenance, taille, licence.
 
 ## Décisions à prendre
+
 1. **Intitulé** — options, avec **recommandation** et raison.
 2. …
 
 ## Risques et points de vigilance
+
 Compatibilité WebKit / Chromium / Gecko, accessibilité, sécurité, iOS…
 
 ## Pédagogie
+
 Notions nouvelles pour l'utilisateur que ce bloc permettra d'expliquer (voir workflow.md).
 ```
 

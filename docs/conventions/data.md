@@ -12,12 +12,12 @@
 
 ## Réglages SQLite (appliqués à chaque connexion)
 
-| Réglage | Valeur | Raison |
-|---|---|---|
-| `foreign_keys` | `ON` | Désactivées par défaut dans SQLite : sans ça, les clés étrangères ne sont pas vérifiées. |
-| `journal_mode` | `WAL` | Lectures et écriture simultanées sans blocage. |
-| `busy_timeout` | `5000` | Attendre un verrou au lieu d'échouer immédiatement. |
-| `synchronous` | `NORMAL` | Recommandé avec WAL : bon compromis sécurité / performance. |
+| Réglage        | Valeur   | Raison                                                                                   |
+| -------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `foreign_keys` | `ON`     | Désactivées par défaut dans SQLite : sans ça, les clés étrangères ne sont pas vérifiées. |
+| `journal_mode` | `WAL`    | Lectures et écriture simultanées sans blocage.                                           |
+| `busy_timeout` | `5000`   | Attendre un verrou au lieu d'échouer immédiatement.                                      |
+| `synchronous`  | `NORMAL` | Recommandé avec WAL : bon compromis sécurité / performance.                              |
 
 ## Sauvegarde
 
@@ -25,10 +25,10 @@
 
 ## Dates et fuseaux horaires
 
-| Donnée | Format | Exemple |
-|---|---|---|
-| Date de péremption, d'ouverture | Date calendaire **sans heure**, `YYYY-MM-DD` | `2026-12-12` |
-| Horodatages techniques (création, mouvements) | ISO 8601 **UTC** | `2026-11-28T09:57:00Z` |
+| Donnée                                        | Format                                       | Exemple                |
+| --------------------------------------------- | -------------------------------------------- | ---------------------- |
+| Date de péremption, d'ouverture               | Date calendaire **sans heure**, `YYYY-MM-DD` | `2026-12-12`           |
+| Horodatages techniques (création, mouvements) | ISO 8601 **UTC**                             | `2026-11-28T09:57:00Z` |
 
 - Une date calendaire n'est jamais convertie en horodatage (risque de décalage d'un jour).
 - « Aujourd'hui » (périmé, bientôt périmé) est calculé dans le **fuseau du foyer**, fourni par la variable d'environnement `TZ` (ex. `Europe/Paris`) — ni celui du serveur par défaut, ni celui du téléphone.

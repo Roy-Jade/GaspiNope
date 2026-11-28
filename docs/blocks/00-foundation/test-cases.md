@@ -6,134 +6,135 @@
 
 ## 1. Configuration (`loadConfig(env)`, décision 31)
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-00.1 | unitaire | Seul `DATABASE_PATH` est fourni | Config valide avec les défauts : `HOST=0.0.0.0`, `PORT=3000` (nombre), `LOG_LEVEL=info`, `WEB_DIST_PATH=../web/dist` |
-| TC-00.2 | unitaire | Toutes les variables fournies avec des valeurs valides (dont `LOG_LEVEL=silent`) | Les valeurs fournies remplacent les défauts ; `PORT` converti en nombre |
-| TC-00.3 | unitaire | `DATABASE_PATH` absent, ou chaîne vide | Erreur dont le message nomme `DATABASE_PATH` |
-| TC-00.4 | unitaire | `PORT` invalide : `abc`, `0`, `70000`, `3000.5` | Erreur dont le message nomme `PORT` |
-| TC-00.5 | unitaire | `LOG_LEVEL=verbose` (hors liste pino) | Erreur dont le message nomme `LOG_LEVEL` et les valeurs admises |
-| TC-00.6 | unitaire | Plusieurs variables invalides à la fois (`DATABASE_PATH` absent + `PORT=abc`) | Une seule erreur listant **toutes** les variables en cause (pas d'arrêt à la première) |
-| TC-00.7 | intégration (processus) | Lancement de `node apps/server/src/main.ts` sans `DATABASE_PATH` | Le processus s'arrête avec un code non nul, message clair sur la sortie d'erreur nommant `DATABASE_PATH`, sans pile d'appel ; aucun port ouvert |
+| ID      | Type                    | Cas                                                                              | Résultat attendu                                                                                                                                |
+| ------- | ----------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-00.1 | unitaire                | Seul `DATABASE_PATH` est fourni                                                  | Config valide avec les défauts : `HOST=0.0.0.0`, `PORT=3000` (nombre), `LOG_LEVEL=info`, `WEB_DIST_PATH=../web/dist`                            |
+| TC-00.2 | unitaire                | Toutes les variables fournies avec des valeurs valides (dont `LOG_LEVEL=silent`) | Les valeurs fournies remplacent les défauts ; `PORT` converti en nombre                                                                         |
+| TC-00.3 | unitaire                | `DATABASE_PATH` absent, ou chaîne vide                                           | Erreur dont le message nomme `DATABASE_PATH`                                                                                                    |
+| TC-00.4 | unitaire                | `PORT` invalide : `abc`, `0`, `70000`, `3000.5`                                  | Erreur dont le message nomme `PORT`                                                                                                             |
+| TC-00.5 | unitaire                | `LOG_LEVEL=verbose` (hors liste pino)                                            | Erreur dont le message nomme `LOG_LEVEL` et les valeurs admises                                                                                 |
+| TC-00.6 | unitaire                | Plusieurs variables invalides à la fois (`DATABASE_PATH` absent + `PORT=abc`)    | Une seule erreur listant **toutes** les variables en cause (pas d'arrêt à la première)                                                          |
+| TC-00.7 | intégration (processus) | Lancement de `node apps/server/src/main.ts` sans `DATABASE_PATH`                 | Le processus s'arrête avec un code non nul, message clair sur la sortie d'erreur nommant `DATABASE_PATH`, sans pile d'appel ; aucun port ouvert |
 
 ## 2. Base SQLite et migrations (décisions 24, 25, 28 ; `data.md`)
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-00.8 | intégration | Ouverture d'une connexion sur un **fichier temporaire** | `PRAGMA foreign_keys` = 1, `journal_mode` = `wal`, `busy_timeout` = 5000, `synchronous` = 1 (NORMAL) |
-| TC-00.9 | intégration | Clé étrangère violée sur une base ouverte par la fabrique de connexion (tables de fixture) | L'insertion est rejetée (prouve que `foreign_keys` est effectif, pas seulement lu) |
-| TC-00.10 | intégration | Dossier de migrations de fixture `0001-…`, `0002-…` (qui dépend de 0001), `0010-…` sur base neuve | Les trois sont appliquées dans l'ordre numérique (0002 avant 0010) ; la table de suivi les liste toutes |
-| TC-00.11 | intégration | Relance des migrations sur la même base (redémarrage simulé) | Aucune migration réappliquée, aucune erreur, schéma inchangé |
-| TC-00.12 | intégration | Ajout d'une migration `0011-…` puis relance | Seule la nouvelle migration est appliquée |
-| TC-00.13 | intégration | Dossier de fixture dont la 2e migration contient du SQL invalide | Le lancement échoue avec une erreur nommant la migration fautive ; la migration fautive n'est pas enregistrée et ses effets sont absents ; la base reste utilisable |
-| TC-00.14 | intégration | Démarrage de l'application (fonction d'amorçage) avec un dossier de migrations en échec | L'amorçage est rejeté **avant** l'écoute du port (aucun port ouvert) |
-| TC-00.15 | intégration | Dossier de migrations réel (`core/db/migrations/`) au bloc 00 | Vide ; son application sur base neuve réussit sans rien créer d'autre que la table de suivi |
+| ID       | Type        | Cas                                                                                               | Résultat attendu                                                                                                                                                    |
+| -------- | ----------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-00.8  | intégration | Ouverture d'une connexion sur un **fichier temporaire**                                           | `PRAGMA foreign_keys` = 1, `journal_mode` = `wal`, `busy_timeout` = 5000, `synchronous` = 1 (NORMAL)                                                                |
+| TC-00.9  | intégration | Clé étrangère violée sur une base ouverte par la fabrique de connexion (tables de fixture)        | L'insertion est rejetée (prouve que `foreign_keys` est effectif, pas seulement lu)                                                                                  |
+| TC-00.10 | intégration | Dossier de migrations de fixture `0001-…`, `0002-…` (qui dépend de 0001), `0010-…` sur base neuve | Les trois sont appliquées dans l'ordre numérique (0002 avant 0010) ; la table de suivi les liste toutes                                                             |
+| TC-00.11 | intégration | Relance des migrations sur la même base (redémarrage simulé)                                      | Aucune migration réappliquée, aucune erreur, schéma inchangé                                                                                                        |
+| TC-00.12 | intégration | Ajout d'une migration `0011-…` puis relance                                                       | Seule la nouvelle migration est appliquée                                                                                                                           |
+| TC-00.13 | intégration | Dossier de fixture dont la 2e migration contient du SQL invalide                                  | Le lancement échoue avec une erreur nommant la migration fautive ; la migration fautive n'est pas enregistrée et ses effets sont absents ; la base reste utilisable |
+| TC-00.14 | intégration | Démarrage de l'application (fonction d'amorçage) avec un dossier de migrations en échec           | L'amorçage est rejeté **avant** l'écoute du port (aucun port ouvert)                                                                                                |
+| TC-00.15 | intégration | Dossier de migrations réel (`core/db/migrations/`) au bloc 00                                     | Vide ; son application sur base neuve réussit sans rien créer d'autre que la table de suivi                                                                         |
 
 ## 3. Route de santé `GET /api/v1/health` (décision 29)
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-00.16 | intégration (`inject`) | Base disponible | `200`, `content-type: application/json`, corps **exactement** `{ "status": "ok" }` (aucune version, durée, chemin) ; le corps est valide selon le schéma de `shared` |
-| TC-00.17 | intégration (`inject`) | Base fermée avant la requête (connexion réelle fermée, pas de simulation) | `503` Problem Details, `code: "DATABASE_UNAVAILABLE"`, `content-type: application/problem+json` ; aucun message SQLite ni chemin de fichier dans le corps |
-| TC-00.18 | intégration | `POST /api/v1/health` | Réponse d'erreur Problem Details (`404` ou `405`, `content-type: application/problem+json`), jamais le corps de santé |
+| ID       | Type                   | Cas                                                                       | Résultat attendu                                                                                                                                                     |
+| -------- | ---------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-00.16 | intégration (`inject`) | Base disponible                                                           | `200`, `content-type: application/json`, corps **exactement** `{ "status": "ok" }` (aucune version, durée, chemin) ; le corps est valide selon le schéma de `shared` |
+| TC-00.17 | intégration (`inject`) | Base fermée avant la requête (connexion réelle fermée, pas de simulation) | `503` Problem Details, `code: "DATABASE_UNAVAILABLE"`, `content-type: application/problem+json` ; aucun message SQLite ni chemin de fichier dans le corps            |
+| TC-00.18 | intégration            | `POST /api/v1/health`                                                     | Réponse d'erreur Problem Details (`404` ou `405`, `content-type: application/problem+json`), jamais le corps de santé                                                |
 
 ## 4. Erreurs Problem Details (décision 30, RFC 9457)
 
 Les cas 400 et 500 s'appuient sur des **routes de fixture** enregistrées par le test sur l'application (aucune route réelle n'accepte d'entrée au bloc 00).
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-00.19 | intégration | `GET /api/v1/does-not-exist` et `GET /api/unknown` | `404`, `application/problem+json`, `code: "NOT_FOUND"`, champs `type`, `title`, `status` (= 404) présents ; jamais le `index.html` du front |
-| TC-00.20 | intégration | Route de fixture validée par un schéma Zod (adaptateur maison, décision 27) recevant un corps invalide | `400`, `code: "VALIDATION_ERROR"`, `application/problem+json` ; le détail indique le champ en cause |
-| TC-00.21 | intégration | Même route recevant un JSON mal formé | `400` Problem Details, `code: "VALIDATION_ERROR"` **[À trancher : code dédié ou non]** |
-| TC-00.22 | intégration | Même route recevant un corps valide | Le gestionnaire reçoit les données analysées (types convertis par Zod), `200` |
-| TC-00.23 | intégration | Route de fixture dont la réponse ne respecte pas son schéma Zod de sortie | `500` `INTERNAL_ERROR` (la réponse non conforme n'est jamais envoyée) |
-| TC-00.24 | intégration | Route de fixture levant une erreur imprévue `new Error("secret detail /var/data")` | `500`, `code: "INTERNAL_ERROR"`, message générique ; ni le message, ni la pile, ni le chemin dans le corps ; l'erreur complète figure dans les logs (sortie pino capturée) |
-| TC-00.25 | unitaire | Schéma Zod du Problem Details et liste des codes dans `shared` | Les codes `NOT_FOUND`, `VALIDATION_ERROR`, `INTERNAL_ERROR`, `DATABASE_UNAVAILABLE` existent ; chaque réponse d'erreur des cas TC-00.17 à TC-00.24 est valide selon le schéma |
+| ID       | Type        | Cas                                                                                                    | Résultat attendu                                                                                                                                                              |
+| -------- | ----------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-00.19 | intégration | `GET /api/v1/does-not-exist` et `GET /api/unknown`                                                     | `404`, `application/problem+json`, `code: "NOT_FOUND"`, champs `type`, `title`, `status` (= 404) présents ; jamais le `index.html` du front                                   |
+| TC-00.20 | intégration | Route de fixture validée par un schéma Zod (adaptateur maison, décision 27) recevant un corps invalide | `400`, `code: "VALIDATION_ERROR"`, `application/problem+json` ; le détail indique le champ en cause                                                                           |
+| TC-00.21 | intégration | Même route recevant un JSON mal formé                                                                  | `400` Problem Details, `code: "VALIDATION_ERROR"` **[À trancher : code dédié ou non]**                                                                                        |
+| TC-00.22 | intégration | Même route recevant un corps valide                                                                    | Le gestionnaire reçoit les données analysées (types convertis par Zod), `200`                                                                                                 |
+| TC-00.23 | intégration | Route de fixture dont la réponse ne respecte pas son schéma Zod de sortie                              | `500` `INTERNAL_ERROR` (la réponse non conforme n'est jamais envoyée)                                                                                                         |
+| TC-00.24 | intégration | Route de fixture levant une erreur imprévue `new Error("secret detail /var/data")`                     | `500`, `code: "INTERNAL_ERROR"`, message générique ; ni le message, ni la pile, ni le chemin dans le corps ; l'erreur complète figure dans les logs (sortie pino capturée)    |
+| TC-00.25 | unitaire    | Schéma Zod du Problem Details et liste des codes dans `shared`                                         | Les codes `NOT_FOUND`, `VALIDATION_ERROR`, `INTERNAL_ERROR`, `DATABASE_UNAVAILABLE` existent ; chaque réponse d'erreur des cas TC-00.17 à TC-00.24 est valide selon le schéma |
 
 ## 5. Schéma partagé (`packages/shared`, décisions 7, 29)
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-00.26 | unitaire | Schéma de santé : `{ status: "ok" }` / `{}` / `{ status: "ko" }` / `"ok"` | Accepté / rejeté / rejeté / rejeté |
+| ID       | Type             | Cas                                                                                                                                     | Résultat attendu                                                                                           |
+| -------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| TC-00.26 | unitaire         | Schéma de santé : `{ status: "ok" }` / `{}` / `{ status: "ko" }` / `"ok"`                                                               | Accepté / rejeté / rejeté / rejeté                                                                         |
 | TC-00.27 | unitaire (front) | Fonction de lecture de l'état du serveur côté web, avec un `fetch` injecté renvoyant : 200 valide, 200 non conforme, 503, erreur réseau | « disponible » pour le seul premier cas ; « indisponible » pour les trois autres, sans exception non gérée |
 
 ## 6. Fichiers statiques du front (décision 26)
 
 Servis depuis un dossier de fixture (`index.html` + un fichier `.js` + un `.css`) désigné par `WEB_DIST_PATH`.
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-00.28 | intégration | `GET /` | `200`, `text/html`, contenu de `index.html` |
-| TC-00.29 | intégration | `GET /assets/<fichier>.js` et `.css` | `200`, `content-type` JavaScript / CSS corrects |
-| TC-00.30 | intégration | Tentative de sortie du dossier : `GET /../package.json`, `GET /%2e%2e/%2e%2e/package.json` | Aucun fichier hors du dossier servi ; `404` |
-| TC-00.31 | intégration | `GET /chemin/inexistant` (hors `/api`) | **[À trancher]** recommandé : `200` avec `index.html` (repli pour un futur routeur côté client) ; sinon `404` |
-| TC-00.32 | intégration | `WEB_DIST_PATH` désigne un dossier inexistant | **[À trancher]** recommandé : le serveur démarre, l'API répond, avertissement dans les logs (nécessaire à `pnpm dev`, où le front est servi par Vite) |
+| ID       | Type        | Cas                                                                                        | Résultat attendu                                                                                                                                      |
+| -------- | ----------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-00.28 | intégration | `GET /`                                                                                    | `200`, `text/html`, contenu de `index.html`                                                                                                           |
+| TC-00.29 | intégration | `GET /assets/<fichier>.js` et `.css`                                                       | `200`, `content-type` JavaScript / CSS corrects                                                                                                       |
+| TC-00.30 | intégration | Tentative de sortie du dossier : `GET /../package.json`, `GET /%2e%2e/%2e%2e/package.json` | Aucun fichier hors du dossier servi ; `404`                                                                                                           |
+| TC-00.31 | intégration | `GET /chemin/inexistant` (hors `/api`)                                                     | **[À trancher]** recommandé : `200` avec `index.html` (repli pour un futur routeur côté client) ; sinon `404`                                         |
+| TC-00.32 | intégration | `WEB_DIST_PATH` désigne un dossier inexistant                                              | **[À trancher]** recommandé : le serveur démarre, l'API répond, avertissement dans les logs (nécessaire à `pnpm dev`, où le front est servi par Vite) |
 
 ## 7. Démarrage réel et arrêt propre (décisions 11, 32)
 
 Processus `node apps/server/src/main.ts` lancé par le test (base en fichier temporaire, port libre).
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
+| ID       | Type                    | Cas                                                                             | Résultat attendu                                                                                              |
+| -------- | ----------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | TC-00.33 | intégration (processus) | Démarrage avec une config valide, puis requête HTTP réelle sur `/api/v1/health` | `200 { "status": "ok" }` — prouve l'exécution TypeScript native et la résolution de `shared` via le workspace |
-| TC-00.34 | intégration (processus) | Envoi de `SIGTERM` au serveur démarré | Sortie avec le code 0 en moins de 5 s ; base fermée (le fichier `-wal` n'existe plus après la sortie) |
-| TC-00.35 | intégration (processus) | Envoi de `SIGINT` | Même résultat que TC-00.34 |
+| TC-00.34 | intégration (processus) | Envoi de `SIGTERM` au serveur démarré                                           | Sortie avec le code 0 en moins de 5 s ; base fermée (le fichier `-wal` n'existe plus après la sortie)         |
+| TC-00.35 | intégration (processus) | Envoi de `SIGINT`                                                               | Même résultat que TC-00.34                                                                                    |
 
 ## 8. Page de démonstration (e2e, Chromium + WebKit + Firefox, décisions 21, 23, 33)
 
 Serveur Fastify servant le build du front, base temporaire. Les états d'erreur sont provoqués par interception réseau Playwright (`page.route`) : seul moyen de rendre la base indisponible depuis le navigateur.
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-00.36 | e2e | Chargement de `/` | `<html lang="fr">` ; titre de niveau 1 « GaspiNope » ; zone `role="status"` affichant « Serveur disponible » |
-| TC-00.37 | e2e | Santé répondant `503` Problem Details | La zone d'état affiche « Serveur indisponible » |
-| TC-00.38 | e2e | Santé interrompue (erreur réseau) | « Serveur indisponible » |
-| TC-00.39 | e2e | Santé répondant `200` avec un corps non conforme (`{ "status": "ko" }`) | « Serveur indisponible » (prouve la validation par le schéma partagé côté front) |
-| TC-00.40 | e2e | Réponse de santé retardée | La zone `role="status"` est présente **dès le chargement**, avant la réponse, avec un texte d'attente **[À trancher : texte, proposé « Vérification du serveur… »]** |
-| TC-00.41 | e2e | La page n'appelle l'API qu'en relatif | La requête de santé vise `/api/v1/health` sur l'origine de la page |
-| TC-00.42 | a11y | axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) sur la page, états « disponible » et « indisponible », en mode clair **et** sombre (`colorScheme: "dark"`) | Zéro violation, dans les 3 moteurs |
-| TC-00.43 | e2e | Mode sombre émulé | `color-scheme` calculé de la racine inclut `dark` et la couleur de fond diffère du mode clair |
-| TC-00.44 | e2e | Aucune erreur console ni requête en échec (hors interceptions voulues) lors du chargement nominal | Console sans erreur |
+| ID       | Type | Cas                                                                                                                                                                     | Résultat attendu                                                                                                                                                     |
+| -------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-00.36 | e2e  | Chargement de `/`                                                                                                                                                       | `<html lang="fr">` ; titre de niveau 1 « GaspiNope » ; zone `role="status"` affichant « Serveur disponible »                                                         |
+| TC-00.37 | e2e  | Santé répondant `503` Problem Details                                                                                                                                   | La zone d'état affiche « Serveur indisponible »                                                                                                                      |
+| TC-00.38 | e2e  | Santé interrompue (erreur réseau)                                                                                                                                       | « Serveur indisponible »                                                                                                                                             |
+| TC-00.39 | e2e  | Santé répondant `200` avec un corps non conforme (`{ "status": "ko" }`)                                                                                                 | « Serveur indisponible » (prouve la validation par le schéma partagé côté front)                                                                                     |
+| TC-00.40 | e2e  | Réponse de santé retardée                                                                                                                                               | La zone `role="status"` est présente **dès le chargement**, avant la réponse, avec un texte d'attente **[À trancher : texte, proposé « Vérification du serveur… »]** |
+| TC-00.41 | e2e  | La page n'appelle l'API qu'en relatif                                                                                                                                   | La requête de santé vise `/api/v1/health` sur l'origine de la page                                                                                                   |
+| TC-00.42 | a11y | axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) sur la page, états « disponible » et « indisponible », en mode clair **et** sombre (`colorScheme: "dark"`) | Zéro violation, dans les 3 moteurs                                                                                                                                   |
+| TC-00.43 | e2e  | Mode sombre émulé                                                                                                                                                       | `color-scheme` calculé de la racine inclut `dark` et la couleur de fond diffère du mode clair                                                                        |
+| TC-00.44 | e2e  | Aucune erreur console ni requête en échec (hors interceptions voulues) lors du chargement nominal                                                                       | Console sans erreur                                                                                                                                                  |
 
 ## 9. Contrôle d'intégrité `pnpm check:tests <ref>` (décisions 36, 37, 39)
 
 Chaque test crée un **dépôt git réel temporaire** (fixture) avec un `.protected-files`, un commit de référence, puis applique la modification décrite.
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-00.45 | intégration | Aucune modification depuis la référence | Code 0, message de succès |
-| TC-00.46 | intégration | Modification non protégée (`src/app.ts`) | Code 0 |
-| TC-00.47 | intégration | Fichier protégé modifié — dans trois variantes : non indexé, indexé, commité après la référence | Code 1, le fichier est listé avec le statut « modifié » |
-| TC-00.48 | intégration | Fichier protégé ajouté et commité / indexé | Code 1, listé « ajouté » |
-| TC-00.49 | intégration | Nouveau fichier protégé **non suivi** (jamais `git add`) | Code 1, listé « ajouté » (non suivi) |
-| TC-00.50 | intégration | Fichier protégé supprimé (commité ou non) | Code 1, listé « supprimé » |
-| TC-00.51 | intégration | Fichier protégé renommé vers un chemin non protégé (`a.test.ts` → `a.ts`), et l'inverse | Code 1 dans les deux cas, ancien et nouveau chemins listés |
-| TC-00.52 | intégration | Motifs : fichier protégé à la racine (`vitest.config.ts`), profondément imbriqué (`apps/web/e2e/x/y.ts`, `a/fixtures/b/c.json`), `.test.tsx` ; lignes vides et commentaires `#` dans `.protected-files` | Tous détectés ; lignes vides et commentaires ignorés |
-| TC-00.53 | intégration | `.protected-files` modifié pour retirer le motif d'un fichier de test, et ce fichier de test modifié | Code 1 : `.protected-files` **et** le fichier de test sont listés (les motifs sont lus dans la version de **référence**, pas dans l'arbre de travail) **[À confirmer]** |
-| TC-00.54 | intégration | `scripts/check-test-integrity.ts` modifié | Code 1, listé |
-| TC-00.55 | unitaire | `.protected-files` du dépôt | Contient au moins les motifs de `testing.md` plus `scripts/check-test-integrity.*` et `.protected-files` |
-| TC-00.56 | intégration | `eslint.config.ts`, `tsconfig.base.json`, `package.json`, `pnpm-workspace.yaml`, `.github/workflows/ci.yml` modifiés (aucun fichier protégé) | Code 0, avertissement listant ces fichiers « à examiner » |
-| TC-00.57 | intégration | Sans argument ; référence inexistante | Code non nul **distinct de 1** (proposé : 2), message d'usage ou « référence introuvable » ; aucun faux succès |
+| ID       | Type        | Cas                                                                                                                                                                                                     | Résultat attendu                                                                                                                                                        |
+| -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-00.45 | intégration | Aucune modification depuis la référence                                                                                                                                                                 | Code 0, message de succès                                                                                                                                               |
+| TC-00.46 | intégration | Modification non protégée (`src/app.ts`)                                                                                                                                                                | Code 0                                                                                                                                                                  |
+| TC-00.47 | intégration | Fichier protégé modifié — dans trois variantes : non indexé, indexé, commité après la référence                                                                                                         | Code 1, le fichier est listé avec le statut « modifié »                                                                                                                 |
+| TC-00.48 | intégration | Fichier protégé ajouté et commité / indexé                                                                                                                                                              | Code 1, listé « ajouté »                                                                                                                                                |
+| TC-00.49 | intégration | Nouveau fichier protégé **non suivi** (jamais `git add`)                                                                                                                                                | Code 1, listé « ajouté » (non suivi)                                                                                                                                    |
+| TC-00.50 | intégration | Fichier protégé supprimé (commité ou non)                                                                                                                                                               | Code 1, listé « supprimé »                                                                                                                                              |
+| TC-00.51 | intégration | Fichier protégé renommé vers un chemin non protégé (`a.test.ts` → `a.ts`), et l'inverse                                                                                                                 | Code 1 dans les deux cas, ancien et nouveau chemins listés                                                                                                              |
+| TC-00.52 | intégration | Motifs : fichier protégé à la racine (`vitest.config.ts`), profondément imbriqué (`apps/web/e2e/x/y.ts`, `a/fixtures/b/c.json`), `.test.tsx` ; lignes vides et commentaires `#` dans `.protected-files` | Tous détectés ; lignes vides et commentaires ignorés                                                                                                                    |
+| TC-00.53 | intégration | `.protected-files` modifié pour retirer le motif d'un fichier de test, et ce fichier de test modifié                                                                                                    | Code 1 : `.protected-files` **et** le fichier de test sont listés (les motifs sont lus dans la version de **référence**, pas dans l'arbre de travail) **[À confirmer]** |
+| TC-00.54 | intégration | `scripts/check-test-integrity.ts` modifié                                                                                                                                                               | Code 1, listé                                                                                                                                                           |
+| TC-00.55 | unitaire    | `.protected-files` du dépôt                                                                                                                                                                             | Contient au moins les motifs de `testing.md` plus `scripts/check-test-integrity.*` et `.protected-files`                                                                |
+| TC-00.56 | intégration | `eslint.config.ts`, `tsconfig.base.json`, `package.json`, `pnpm-workspace.yaml`, `.github/workflows/ci.yml` modifiés (aucun fichier protégé)                                                            | Code 0, avertissement listant ces fichiers « à examiner »                                                                                                               |
+| TC-00.57 | intégration | Sans argument ; référence inexistante                                                                                                                                                                   | Code non nul **distinct de 1** (proposé : 2), message d'usage ou « référence introuvable » ; aucun faux succès                                                          |
 
 ## 10. Verrous ESLint (décisions 14, 15, 16)
 
 ESLint exécuté par son API avec la **configuration réelle du dépôt** sur des fichiers de fixture contenant volontairement l'infraction.
 
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-00.58 | intégration | Fichier `.ts` conforme (témoin) | Zéro erreur (prouve que les autres cas n'échouent pas pour une raison étrangère) |
-| TC-00.59 | intégration | `any` explicite précédé de `// eslint-disable-next-line @typescript-eslint/no-explicit-any` ; idem avec `/* eslint-disable */` en tête de fichier | `no-explicit-any` toujours signalé en erreur ; la directive est ignorée et signalée |
-| TC-00.60 | intégration | `// @ts-ignore` et `// @ts-expect-error` | Erreur `@typescript-eslint/ban-ts-comment` pour chacun |
-| TC-00.61 | intégration | `export default` dans un fichier source (`apps/server/src/…`, `apps/web/src/…`) | Erreur |
-| TC-00.62 | intégration | `export default` dans `vite.config.ts` et `playwright.config.ts` | Aucune erreur pour cette règle |
-| TC-00.63 | intégration | Promesse non attendue dans un fichier `.ts` | Erreur `@typescript-eslint/no-floating-promises` (prouve que l'analyse typée fonctionne) |
-| TC-00.64 | intégration | Composant `.tsx` avec `<img src="x.png" />` sans `alt` | Erreur `jsx-a11y/alt-text` (prouve que jsx-a11y s'exécute sous ESLint 10) |
-| TC-00.65 | intégration | Hook appelé dans une condition dans un composant `.tsx` | Erreur `react-hooks/rules-of-hooks` |
+| ID       | Type        | Cas                                                                                                                                               | Résultat attendu                                                                         |
+| -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| TC-00.58 | intégration | Fichier `.ts` conforme (témoin)                                                                                                                   | Zéro erreur (prouve que les autres cas n'échouent pas pour une raison étrangère)         |
+| TC-00.59 | intégration | `any` explicite précédé de `// eslint-disable-next-line @typescript-eslint/no-explicit-any` ; idem avec `/* eslint-disable */` en tête de fichier | `no-explicit-any` toujours signalé en erreur ; la directive est ignorée et signalée      |
+| TC-00.60 | intégration | `// @ts-ignore` et `// @ts-expect-error`                                                                                                          | Erreur `@typescript-eslint/ban-ts-comment` pour chacun                                   |
+| TC-00.61 | intégration | `export default` dans un fichier source (`apps/server/src/…`, `apps/web/src/…`)                                                                   | Erreur                                                                                   |
+| TC-00.62 | intégration | `export default` dans `vite.config.ts` et `playwright.config.ts`                                                                                  | Aucune erreur pour cette règle                                                           |
+| TC-00.63 | intégration | Promesse non attendue dans un fichier `.ts`                                                                                                       | Erreur `@typescript-eslint/no-floating-promises` (prouve que l'analyse typée fonctionne) |
+| TC-00.64 | intégration | Composant `.tsx` avec `<img src="x.png" />` sans `alt`                                                                                            | Erreur `jsx-a11y/alt-text` (prouve que jsx-a11y s'exécute sous ESLint 10)                |
+| TC-00.65 | intégration | Hook appelé dans une condition dans un composant `.tsx`                                                                                           | Erreur `react-hooks/rules-of-hooks`                                                      |
 
 ## 11. Vérifications manuelles
 
 ### CI et pull request du bloc 00 (décisions 40 à 43)
+
 - [ ] La PR déclenche `ci.yml` ; les jobs `quality`, `unit`, `e2e (chromium)`, `e2e (webkit)`, `e2e (firefox)`, `audit`, `pr-title` apparaissent avec ces noms exacts et passent.
 - [ ] Titre de PR temporairement non conforme (ex. « mise à jour ») → `pr-title` en échec ; titre rétabli → vert.
 - [ ] Un second push pendant un run annule le run précédent (`concurrency`).
@@ -141,26 +142,32 @@ ESLint exécuté par son API avec la **configuration réelle du dépôt** sur de
 - [ ] Le cache des navigateurs Playwright est réutilisé au second run.
 
 ### Dependabot et pnpm 12 (décisions 4, 44)
+
 - [ ] Première exécution : PR mineures/correctives groupées, majeures séparées, pour `npm` et `github-actions`.
-- [ ] *Insights → Dependency graph* liste les dépendances lues depuis le lockfile pnpm 12 (sinon : repli pnpm 11, à décider).
+- [ ] _Insights → Dependency graph_ liste les dépendances lues depuis le lockfile pnpm 12 (sinon : repli pnpm 11, à décider).
 - [ ] `pnpm --version` local correspond au champ `packageManager` sans Corepack ; `node --version` = 26.x.
 
 ### Protection de `main` (décision 45, après fusion)
+
 - [ ] Ruleset créé selon les étapes de la décision 45, avec les 7 vérifications obligatoires.
 - [ ] Push direct sur `main` refusé ; force-push refusé ; seule la fusion « squash » est proposée ; la branche est supprimée après fusion.
 
 ### Environnement de développement
+
 - [ ] `pnpm dev` : Vite et serveur démarrent, la page affiche « Serveur disponible » via le proxy `/api`, logs lisibles (`pino-pretty`).
 - [ ] Le `.env` racine est pris en compte (ex. `PORT` modifié) ; sans `.env`, démarrage sans erreur liée au fichier si les variables sont fournies autrement.
 - [ ] VS Code : extensions recommandées proposées, formatage Prettier à l'enregistrement.
 - [ ] Contrôle des fichiers protégés de ce bloc fait par `git diff` par la session principale (décision 1).
 
 ### iPhone réel (Safari, réseau local)
+
 - [ ] La page s'affiche correctement, en mode clair et sombre.
 - [ ] Le texte grossit avec la taille de texte de Safari (menu « aA ») sans troncature ni chevauchement ; vérifier aussi le réglage iOS « Taille du texte » (voir point à trancher n° 6).
 - [ ] VoiceOver : le titre est annoncé comme titre ; l'état « Serveur disponible » est lu ; serveur arrêté puis page rechargée → « Serveur indisponible » lu.
 
 ## Points à trancher
+
+> **Validation utilisateur (2026-11-28)** : cas de test validés. Points 1, 3, 4, 5, 6 : recommandations acceptées (point 6 : Dynamic Type traité au premier bloc d'interface). Point 2 : recommandation acceptée (repli sur `index.html`).
 
 1. **TC-00.21** — JSON mal formé : `VALIDATION_ERROR` (recommandé, un seul code pour « entrée invalide ») ou code dédié (`MALFORMED_REQUEST`).
 2. **TC-00.31** — Chemin inconnu hors `/api` : repli sur `index.html` (recommandé) ou `404`.

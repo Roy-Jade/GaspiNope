@@ -3,6 +3,14 @@
 > Cartographie rédigée le 2026-11-28. Versions vérifiées ce jour sur le registre npm et les sites officiels (voir [Sources](#sources)).
 >
 > **Validée par l'utilisateur le 2026-11-28 : les 47 décisions sont acceptées telles que recommandées.** Le déroulé adapté de la décision 1 est une **exception propre au bloc 00** : les blocs suivants suivent le cycle standard de [workflow.md](../../conventions/workflow.md).
+>
+> **Décisions complémentaires validées pendant l'échafaudage (2026-11-28)** :
+>
+> - pnpm figé en **12.23.0** (12.24.0 trop récente au regard de la décision 5). pnpm 10 ne sait pas basculer vers pnpm 12 (scripts d'installation non exécutés) : pnpm 12 installé globalement via npm. La CI devra installer pnpm de façon compatible.
+> - **G** — ajout de `@eslint/js` (règles de base d'ESLint).
+> - **I** — `eslint-plugin-jsx-a11y` au niveau `strict`.
+> - **J** — Prettier formate aussi le Markdown ; un passage unique de mise en forme mécanique de `docs/` et `.claude/` est autorisé à cette étape.
+> - **L** — `apps/web` : deux `tsconfig` distincts (code navigateur / configuration et e2e côté Node), sans project references.
 
 ## Objectif
 
@@ -11,6 +19,7 @@ Poser le socle sur lequel tous les blocs suivants dérouleront le cycle TDD par 
 ## Périmètre
 
 **Inclus**
+
 - Monorepo `apps/server`, `apps/web`, `packages/shared` ; fichiers d'environnement : `.nvmrc`, `engines`, `packageManager`, `pnpm-workspace.yaml`, `.editorconfig`, `.gitattributes`, `.gitignore`, `.env.example`, `.vscode/extensions.json` (+ `settings.json`, décision 9).
 - TypeScript (config de base partagée), ESLint (flat config), Prettier.
 - Vitest (projets), Playwright Chromium / WebKit / Firefox avec `@axe-core/playwright`.
@@ -23,20 +32,21 @@ Poser le socle sur lequel tous les blocs suivants dérouleront le cycle TDD par 
 
 **Exclu (et où ce sera traité)**
 
-| Sujet | Bloc prévu |
-|---|---|
-| Dockerfile multi-arch, workflow de publication sur tag, `CHANGELOG.md`, outil de release | Bloc « Livraison » (avant la première installation réelle sur la Freebox) — décisions 46, 47 |
-| PWA installable (manifest, icônes, service worker, `vite-plugin-pwa`) | Premier bloc d'interface ou bloc « PWA installable » — décision 34 |
-| Routeur, CSS Modules et variables CSS, tests de composants (Testing Library + DOM simulé) | Premier bloc d'interface — décision 20 |
-| Tables métier, UUIDv7, en-têtes de sécurité (helmet), cookies, CSRF | Blocs fonctionnels / bloc authentification |
-| Commande de sauvegarde à chaud (`VACUUM INTO`) | Bloc « Livraison » ou bloc dédié |
-| Variable `TZ` et calcul d'« aujourd'hui » | Premier bloc manipulant des dates de péremption |
-| Hook Claude Code bloquant l'écriture des fichiers protégés | Seulement si le contrôle a posteriori s'avère insuffisant (workflow.md) |
-| Découpage de la feuille de route V1 | À faire après la clôture du bloc 00 |
+| Sujet                                                                                     | Bloc prévu                                                                                   |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Dockerfile multi-arch, workflow de publication sur tag, `CHANGELOG.md`, outil de release  | Bloc « Livraison » (avant la première installation réelle sur la Freebox) — décisions 46, 47 |
+| PWA installable (manifest, icônes, service worker, `vite-plugin-pwa`)                     | Premier bloc d'interface ou bloc « PWA installable » — décision 34                           |
+| Routeur, CSS Modules et variables CSS, tests de composants (Testing Library + DOM simulé) | Premier bloc d'interface — décision 20                                                       |
+| Tables métier, UUIDv7, en-têtes de sécurité (helmet), cookies, CSRF                       | Blocs fonctionnels / bloc authentification                                                   |
+| Commande de sauvegarde à chaud (`VACUUM INTO`)                                            | Bloc « Livraison » ou bloc dédié                                                             |
+| Variable `TZ` et calcul d'« aujourd'hui »                                                 | Premier bloc manipulant des dates de péremption                                              |
+| Hook Claude Code bloquant l'écriture des fichiers protégés                                | Seulement si le contrôle a posteriori s'avère insuffisant (workflow.md)                      |
+| Découpage de la feuille de route V1                                                       | À faire après la clôture du bloc 00                                                          |
 
 ## Impacts
 
 **Arborescence créée**
+
 ```
 package.json  pnpm-workspace.yaml  pnpm-lock.yaml  tsconfig.base.json
 eslint.config.ts  prettier.config.ts  vitest.config.ts  .protected-files
@@ -52,12 +62,12 @@ packages/shared/src/{index.ts, health.ts, problem.ts}
 
 **API**
 
-| Méthode | Chemin | Sortie | Erreurs |
-|---|---|---|---|
-| `GET` | `/api/v1/health` | `200 { "status": "ok" }` (après `SELECT 1` sur la base) | `503` Problem Details `DATABASE_UNAVAILABLE` |
-| tout | chemin `/api/*` inconnu | — | `404` `NOT_FOUND` |
-| tout | entrée invalide (futur) | — | `400` `VALIDATION_ERROR` |
-| tout | erreur imprévue | — | `500` `INTERNAL_ERROR` (message générique, détail seulement dans les logs) |
+| Méthode | Chemin                  | Sortie                                                  | Erreurs                                                                    |
+| ------- | ----------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `GET`   | `/api/v1/health`        | `200 { "status": "ok" }` (après `SELECT 1` sur la base) | `503` Problem Details `DATABASE_UNAVAILABLE`                               |
+| tout    | chemin `/api/*` inconnu | —                                                       | `404` `NOT_FOUND`                                                          |
+| tout    | entrée invalide (futur) | —                                                       | `400` `VALIDATION_ERROR`                                                   |
+| tout    | erreur imprévue         | —                                                       | `500` `INTERNAL_ERROR` (message générique, détail seulement dans les logs) |
 
 Réponses d'erreur en `application/problem+json` (RFC 9457, `api.md`). Hors `/api/*`, le serveur sert le build du front.
 
@@ -65,13 +75,13 @@ Réponses d'erreur en `application/problem+json` (RFC 9457, `api.md`). Hors `/ap
 
 **Configuration (variables d'environnement serveur)**
 
-| Variable | Défaut | Rôle |
-|---|---|---|
-| `HOST` | `0.0.0.0` | Interface d'écoute |
-| `PORT` | `3000` | Port HTTP |
-| `LOG_LEVEL` | `info` | Niveau pino (`fatal`…`trace`, `silent`) |
-| `DATABASE_PATH` | aucun (obligatoire) | Chemin du fichier SQLite |
-| `WEB_DIST_PATH` | `../web/dist` | Dossier du build front servi par Fastify |
+| Variable        | Défaut              | Rôle                                     |
+| --------------- | ------------------- | ---------------------------------------- |
+| `HOST`          | `0.0.0.0`           | Interface d'écoute                       |
+| `PORT`          | `3000`              | Port HTTP                                |
+| `LOG_LEVEL`     | `info`              | Niveau pino (`fatal`…`trace`, `silent`)  |
+| `DATABASE_PATH` | aucun (obligatoire) | Chemin du fichier SQLite                 |
+| `WEB_DIST_PATH` | `../web/dist`       | Dossier du build front servi par Fastify |
 
 Aucune variable `VITE_*` : le front appelle `/api` en relatif (même origine).
 
@@ -83,29 +93,29 @@ Versions = dernière stable au 2026-11-28. « Maint. » = date de la dernière v
 
 **Exécution (embarquées dans l'image)**
 
-| Paquet | Version | Besoin | Alternatives | Maint. | Taille / deps | Licence |
-|---|---|---|---|---|---|---|
-| `fastify` | 5.12 | Serveur HTTP (ADR-0001) | Hono, Express | active | 3 Mo, 15 deps | MIT |
-| `@fastify/static` | 11.0 | Servir le build du front (décision 26) | Vite preview en e2e ; reverse proxy | officiel Fastify | 0,5 Mo, 7 deps | MIT |
-| `zod` | 4.6 | Validation partagée (ADR-0001) | — | active | 6 Mo, 0 dep | MIT |
-| `kysely` | 0.29 | Requêtes typées + migrations (décision 24) | Drizzle, SQL brut | active | 1,8 Mo, 0 dep | MIT |
-| `better-sqlite3` | 13.2 | Pilote SQLite (ADR-0002, décision 25) | `node:sqlite` (natif, encore « release candidate ») | 14/11/2026 | 28 Mo (binaires précompilés de 8 plateformes inclus), 1 dep | MIT |
-| `react`, `react-dom` | 19.3 | Front (ADR-0001) | — | active | 8 Mo | MIT |
+| Paquet               | Version | Besoin                                     | Alternatives                                        | Maint.           | Taille / deps                                               | Licence |
+| -------------------- | ------- | ------------------------------------------ | --------------------------------------------------- | ---------------- | ----------------------------------------------------------- | ------- |
+| `fastify`            | 5.12    | Serveur HTTP (ADR-0001)                    | Hono, Express                                       | active           | 3 Mo, 15 deps                                               | MIT     |
+| `@fastify/static`    | 11.0    | Servir le build du front (décision 26)     | Vite preview en e2e ; reverse proxy                 | officiel Fastify | 0,5 Mo, 7 deps                                              | MIT     |
+| `zod`                | 4.6     | Validation partagée (ADR-0001)             | —                                                   | active           | 6 Mo, 0 dep                                                 | MIT     |
+| `kysely`             | 0.29    | Requêtes typées + migrations (décision 24) | Drizzle, SQL brut                                   | active           | 1,8 Mo, 0 dep                                               | MIT     |
+| `better-sqlite3`     | 13.2    | Pilote SQLite (ADR-0002, décision 25)      | `node:sqlite` (natif, encore « release candidate ») | 14/11/2026       | 28 Mo (binaires précompilés de 8 plateformes inclus), 1 dep | MIT     |
+| `react`, `react-dom` | 19.3    | Front (ADR-0001)                           | —                                                   | active           | 8 Mo                                                        | MIT     |
 
 **Développement uniquement**
 
-| Paquet | Version | Besoin | Licence |
-|---|---|---|---|
-| `typescript` | **6.0.x** (pas 7, décision 10) | Typage | Apache-2.0 |
-| `@types/node`, `@types/react`, `@types/react-dom`, `@types/better-sqlite3` | — | Types | MIT |
-| `vite`, `@vitejs/plugin-react` | 8.4 / 6.3 | Build et dev du front | MIT |
-| `vitest` | 5.1 | Tests unitaires et d'intégration | MIT |
-| `@playwright/test` | 1.65 | E2E sur 3 moteurs | Apache-2.0 |
-| `@axe-core/playwright` | 4.14 | Accessibilité automatisée | **MPL-2.0** (copyleft faible, par fichier : sans impact pour un usage en test) |
-| `eslint`, `typescript-eslint` | 10.16 / 8.74 | Lint (règles typées) | MIT |
-| `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`, `eslint-config-prettier` | 7.1 / 6.10 / 10.1 | Lint React et accessibilité | MIT |
-| `prettier` | 3.10 | Formatage | MIT |
-| `pino-pretty` | 13.2 | Logs lisibles en dev, en sortie de pipe (décision 32) | MIT |
+| Paquet                                                                          | Version                        | Besoin                                                | Licence                                                                        |
+| ------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `typescript`                                                                    | **6.0.x** (pas 7, décision 10) | Typage                                                | Apache-2.0                                                                     |
+| `@types/node`, `@types/react`, `@types/react-dom`, `@types/better-sqlite3`      | —                              | Types                                                 | MIT                                                                            |
+| `vite`, `@vitejs/plugin-react`                                                  | 8.4 / 6.3                      | Build et dev du front                                 | MIT                                                                            |
+| `vitest`                                                                        | 5.1                            | Tests unitaires et d'intégration                      | MIT                                                                            |
+| `@playwright/test`                                                              | 1.65                           | E2E sur 3 moteurs                                     | Apache-2.0                                                                     |
+| `@axe-core/playwright`                                                          | 4.14                           | Accessibilité automatisée                             | **MPL-2.0** (copyleft faible, par fichier : sans impact pour un usage en test) |
+| `eslint`, `typescript-eslint`                                                   | 10.16 / 8.74                   | Lint (règles typées)                                  | MIT                                                                            |
+| `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`, `eslint-config-prettier` | 7.1 / 6.10 / 10.1              | Lint React et accessibilité                           | MIT                                                                            |
+| `prettier`                                                                      | 3.10                           | Formatage                                             | MIT                                                                            |
+| `pino-pretty`                                                                   | 13.2                           | Logs lisibles en dev, en sortie de pipe (décision 32) | MIT                                                                            |
 
 **Écartées volontairement (« sans dépendance »)** : `dotenv` (Node charge `.env` nativement, décision 31), `tsx` / build `tsc` du serveur (exécution TypeScript native de Node, décision 11), `fastify-type-provider-zod` (décision 27), `globals` (inutile avec typescript-eslint), librairie de glob pour le script d'intégrité (`path.matchesGlob` natif, stable depuis Node 24.8), husky / lefthook / commitlint (décisions 18, 43).
 
@@ -217,7 +227,7 @@ Versions = dernière stable au 2026-11-28. « Maint. » = date de la dernière v
 
 44. **Dependabot** — Écosystèmes `npm` (gère pnpm) et `github-actions` ; fréquence hebdomadaire ; mises à jour mineures et correctives **groupées** en une PR, majeures séparées ; délai de refroidissement aligné sur la décision 5. **Recommandation : oui.**
 
-45. **Protection de `main`** (repo public : « rulesets » gratuits) — À configurer **après la fusion du bloc 00** (les noms des vérifications n'existent qu'après un premier passage du CI). Étapes : *Settings → Rules → Rulesets → New branch ruleset* ; cible : branche par défaut ; règles : *Restrict deletions*, *Block force pushes*, *Require a pull request before merging* (0 approbation requise : travail solo), *Require status checks to pass* (`quality`, `unit`, `e2e (chromium)`, `e2e (webkit)`, `e2e (firefox)`, `audit`, `pr-title`), *Require linear history* ; puis *Settings → General* : n'autoriser que le **squash merge** (titre = titre de la PR), cocher *Automatically delete head branches*. **Recommandation : oui.**
+45. **Protection de `main`** (repo public : « rulesets » gratuits) — À configurer **après la fusion du bloc 00** (les noms des vérifications n'existent qu'après un premier passage du CI). Étapes : _Settings → Rules → Rulesets → New branch ruleset_ ; cible : branche par défaut ; règles : _Restrict deletions_, _Block force pushes_, _Require a pull request before merging_ (0 approbation requise : travail solo), _Require status checks to pass_ (`quality`, `unit`, `e2e (chromium)`, `e2e (webkit)`, `e2e (firefox)`, `audit`, `pr-title`), _Require linear history_ ; puis _Settings → General_ : n'autoriser que le **squash merge** (titre = titre de la PR), cocher _Automatically delete head branches_. **Recommandation : oui.**
 
 ### Reports
 
@@ -230,7 +240,7 @@ Versions = dernière stable au 2026-11-28. « Maint. » = date de la dernière v
 - **Navigateurs** : WebKit de Playwright sous Linux ≠ Safari iOS ; la page du bloc ne touche à rien de spécifique (pas de caméra, push, installation), mais la checklist manuelle iPhone doit au moins vérifier l'affichage et VoiceOver sur la zone d'état. Les tests Chromium seuls ne valent rien pour Safari (à rappeler dans les rapports).
 - **Accessibilité** : la zone d'état doit être annoncée par les lecteurs d'écran sans être bavarde (`role="status"` sur un élément présent dès le chargement, sinon iOS VoiceOver peut ne rien annoncer).
 - **ESLint 10 + jsx-a11y hors plage déclarée** (décision 14) : vérifier par un cas de test que les règles s'exécutent réellement.
-- **pnpm 12 et Dependabot** : une source secondaire (non confirmée par GitHub) signale que les lockfiles pnpm 12 de projets épinglant la version de pnpm ne seraient pas lus par le graphe de dépendances (alertes de sécurité absentes). Vérifier après la première exécution (*Insights → Dependency graph*) ; repli possible : pnpm 11.
+- **pnpm 12 et Dependabot** : une source secondaire (non confirmée par GitHub) signale que les lockfiles pnpm 12 de projets épinglant la version de pnpm ne seraient pas lus par le graphe de dépendances (alertes de sécurité absentes). Vérifier après la première exécution (_Insights → Dependency graph_) ; repli possible : pnpm 11.
 - **Type stripping et workspace** : Node refuse le TypeScript situé sous `node_modules`. Les paquets du workspace sont des liens symboliques résolus vers `packages/shared/src`, ce qui devrait fonctionner — c'est précisément ce que le squelette doit prouver.
 - **SQLite en mémoire** : `journal_mode=WAL` n'existe pas pour `:memory:` (la valeur reste `memory`). Le test des réglages doit utiliser un fichier temporaire ; les autres tests gardent une base en mémoire (`testing.md`).
 - **Incohérence documentaire** : `architecture/overview.md` (« sauvegarde par simple copie ») contredit `data.md` (jamais de copie pendant l'écriture). À corriger par `documentarian`.

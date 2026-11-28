@@ -23,12 +23,12 @@ Toute modification de la **configuration de test** (Vitest, Playwright), quel qu
 
 ## Outils et emplacement
 
-| Type | Outil | Emplacement |
-|---|---|---|
-| Unitaire, intégration | Vitest | `*.test.ts(x)` à côté du code testé |
-| Bout en bout (e2e) | Playwright, sur Chromium, WebKit et Firefox | `apps/web/e2e/` |
-| Accessibilité automatisée | axe-core via Playwright | dans les tests e2e |
-| Manuel | Checklist iPhone réel (caméra, installation PWA, push, VoiceOver) | `docs/blocks/NN-…/status.md` |
+| Type                      | Outil                                                             | Emplacement                         |
+| ------------------------- | ----------------------------------------------------------------- | ----------------------------------- |
+| Unitaire, intégration     | Vitest                                                            | `*.test.ts(x)` à côté du code testé |
+| Bout en bout (e2e)        | Playwright, sur Chromium, WebKit et Firefox                       | `apps/web/e2e/`                     |
+| Accessibilité automatisée | axe-core via Playwright                                           | dans les tests e2e                  |
+| Manuel                    | Checklist iPhone réel (caméra, installation PWA, push, VoiceOver) | `docs/blocks/NN-…/status.md`        |
 
 ## Écriture
 

@@ -14,16 +14,16 @@
 
 ## Stack (ADR-0001, ADR-0002, ADR-0003)
 
-| Couche | Choix |
-|---|---|
-| Langage | TypeScript partout |
-| Organisation | Monorepo pnpm workspaces : `apps/web`, `apps/server`, `packages/shared` |
-| Front | React + Vite + `vite-plugin-pwa` |
-| Back | Node LTS + Fastify |
-| Base de données | SQLite (`better-sqlite3`, mode WAL), ORM léger type Drizzle, migrations versionnées |
-| Validation partagée | Zod, schémas dans `packages/shared`, utilisés par le front et le back |
-| Scan code-barres | Librairie WASM (type `zxing-wasm`) — pas d'API `BarcodeDetector` (absente de Safari et Firefox) |
-| Tests | Vitest (unitaire, intégration), Playwright (e2e sur Chromium, WebKit, Firefox) |
+| Couche              | Choix                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| Langage             | TypeScript partout                                                                              |
+| Organisation        | Monorepo pnpm workspaces : `apps/web`, `apps/server`, `packages/shared`                         |
+| Front               | React + Vite + `vite-plugin-pwa`                                                                |
+| Back                | Node LTS + Fastify                                                                              |
+| Base de données     | SQLite (`better-sqlite3`, mode WAL), ORM léger type Drizzle, migrations versionnées             |
+| Validation partagée | Zod, schémas dans `packages/shared`, utilisés par le front et le back                           |
+| Scan code-barres    | Librairie WASM (type `zxing-wasm`) — pas d'API `BarcodeDetector` (absente de Safari et Firefox) |
+| Tests               | Vitest (unitaire, intégration), Playwright (e2e sur Chromium, WebKit, Firefox)                  |
 
 > Les noms de librairies marqués « type » sont des pistes ; le choix définitif se fait dans le bloc concerné.
 
