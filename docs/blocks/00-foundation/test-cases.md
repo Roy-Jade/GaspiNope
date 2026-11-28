@@ -168,6 +168,13 @@ ESLint exécuté par son API avec la **configuration réelle du dépôt** sur de
 ## Points à trancher
 
 > **Validation utilisateur (2026-11-28)** : cas de test validés. Points 1, 3, 4, 5, 6 : recommandations acceptées (point 6 : Dynamic Type traité au premier bloc d'interface). Point 2 : recommandation acceptée (repli sur `index.html`).
+>
+> **Précisions validées à l'étape 3 (2026-11-28)** :
+>
+> - TC-00.30 / TC-00.31 : le repli sur `index.html` ne s'applique qu'aux `GET` dont le dernier segment de chemin n'a **pas d'extension** ; un chemin avec extension inexistant (ou hors du dossier) renvoie 404.
+> - Exception bloc 00 : le script `scripts/check-test-integrity.ts`, bien que protégé, est écrit par `developer` à l'étape 4 (contrôle manuel pour ce bloc).
+> - Les tests portant sur des fichiers créés à l'échafaudage (TC-00.55, TC-00.58 à 65) sont verts dès leur écriture : ce sont des verrous de non-régression.
+> - Configurations de test proposées par `test-writer` (Vitest racine + projets, Playwright 3 moteurs, `fixtures/eslint/tsconfig.json`) validées.
 
 1. **TC-00.21** — JSON mal formé : `VALIDATION_ERROR` (recommandé, un seul code pour « entrée invalide ») ou code dédié (`MALFORMED_REQUEST`).
 2. **TC-00.31** — Chemin inconnu hors `/api` : repli sur `index.html` (recommandé) ou `404`.

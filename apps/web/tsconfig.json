@@ -4,6 +4,10 @@
   // Browser code has its own configuration in src/tsconfig.json.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // DOM types are needed here: Playwright and axe-core type definitions
+    // reference them, and page.evaluate() callbacks run in the browser.
+    // Application code keeps its own browser-only config (src/tsconfig.json).
+    "lib": ["ES2025", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
   "include": ["*.ts", "e2e"]

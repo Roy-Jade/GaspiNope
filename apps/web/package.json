@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --project tsconfig.json && tsc --project src/tsconfig.json",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "e2e:install": "playwright install chromium webkit firefox"
   },
   "dependencies": {
     "@gaspinope/shared": "workspace:*",

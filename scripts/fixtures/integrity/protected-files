@@ -1,0 +1,17 @@
+# Protected files of the sandbox repository used by the integrity tests.
+# Comments and empty lines must be ignored.
+
+# Tests
+**/*.test.ts
+**/*.test.tsx
+apps/web/e2e/**
+**/fixtures/**
+**/test-utils/**
+
+   # Indented comment
+**/vitest.config.*
+**/vitest.workspace.*
+**/playwright.config.*
+
+scripts/check-test-integrity.*
+.protected-files

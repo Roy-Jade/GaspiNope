@@ -16,6 +16,7 @@
     "typecheck": "tsc --project tsconfig.json && pnpm --recursive run typecheck",
     "test": "vitest run",
     "test:e2e": "pnpm --filter @gaspinope/web run test:e2e",
+    "e2e:install": "pnpm --filter @gaspinope/web run e2e:install",
     "check:tests": "node scripts/check-test-integrity.ts"
   },
   "devDependencies": {
