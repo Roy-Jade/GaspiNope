@@ -79,6 +79,12 @@ export default defineConfig(
   {
     files: ["**/*.tsx"],
     extends: [jsxA11y.flatConfigs.strict, reactHooks.configs.flat.recommended],
+    rules: {
+      // Off in the strict preset (risk of false positives on complex
+      // components). Enabled on purpose: icon-only buttons (add, delete,
+      // scan) must expose an accessible name to screen readers.
+      "jsx-a11y/control-has-associated-label": "error",
+    },
   },
 
   // Last: turns off the rules that would conflict with Prettier.
