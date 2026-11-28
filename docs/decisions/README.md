@@ -30,3 +30,4 @@ Une décision par fichier, numérotée. Un ADR n'est jamais réécrit : s'il est
 | [0008](0008-auth-accounts-invitations.md) | Comptes avec mot de passe, admin et invitations | Acceptée |
 | [0009](0009-languages.md) | Interface en français, code en anglais | Acceptée |
 | [0010](0010-working-method.md) | Méthode de travail : blocs, TDD, agents | Acceptée |
+| [0011](0011-agents-and-safeguards.md) | Agents et garde-fous | Acceptée |

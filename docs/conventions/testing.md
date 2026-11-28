@@ -7,6 +7,20 @@
 - On ne simule (mock) que ce qu'on ne peut pas faire autrement.
 - Pas de pourcentage de couverture imposé : ce qui compte, c'est que tous les cas validés soient couverts.
 
+## Fichiers protégés
+
+Ces fichiers appartiennent à l'agent `test-writer`. L'agent `developer` ne les crée, modifie, déplace ni supprime jamais. Cette liste est la **source unique** utilisée par les agents et par le script de contrôle d'intégrité.
+
+- `**/*.test.ts`, `**/*.test.tsx`
+- `apps/web/e2e/**`
+- `**/fixtures/**`
+- `**/test-utils/**`
+- `**/vitest.config.*`, `**/vitest.workspace.*`, `**/playwright.config.*`
+
+Toute modification de la **configuration de test** (Vitest, Playwright), quel qu'en soit l'auteur, est soumise à l'utilisateur avant d'être appliquée.
+
+**Contrôle d'intégrité** : après chaque passe du développeur, un script compare les fichiers protégés au commit des tests rouges ; toute différence fait échouer le contrôle. (Script à créer dans le bloc 00.)
+
 ## Outils et emplacement
 
 | Type | Outil | Emplacement |
