@@ -1,6 +1,8 @@
 # Bloc 00 — Socle technique
 
 > Cartographie rédigée le 2026-11-28. Versions vérifiées ce jour sur le registre npm et les sites officiels (voir [Sources](#sources)).
+>
+> **Validée par l'utilisateur le 2026-11-28 : les 47 décisions sont acceptées telles que recommandées.** Le déroulé adapté de la décision 1 est une **exception propre au bloc 00** : les blocs suivants suivent le cycle standard de [workflow.md](../../conventions/workflow.md).
 
 ## Objectif
 
