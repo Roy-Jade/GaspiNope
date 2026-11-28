@@ -1,0 +1,30 @@
+# Documentation — index
+
+Lire uniquement les documents utiles à la tâche en cours.
+
+| Besoin | Document |
+|---|---|
+| Comprendre le but, le périmètre V1 et ce qui est exclu | [product/vision.md](product/vision.md) |
+| Vocabulaire métier (produit, exemplaire, emplacement…) | [product/glossary.md](product/glossary.md) |
+| Stack, modèle de données, déploiement | [architecture/overview.md](architecture/overview.md) |
+| Savoir pourquoi un choix a été fait | [decisions/README.md](decisions/README.md) (index des ADR) |
+| Façon de travailler (blocs, TDD, agents, git) | [conventions/workflow.md](conventions/workflow.md) |
+| Conventions de code, tests, commits | [conventions/README.md](conventions/README.md) |
+| Travailler sur un bloc précis | [blocks/README.md](blocks/README.md) |
+
+## Organisation
+
+```
+docs/
+  product/        vision, périmètre, glossaire
+  architecture/   vue technique d'ensemble
+  decisions/      une décision par fichier (ADR), numérotées, jamais réécrites
+  conventions/    workflow, code, tests, commits
+  blocks/         un dossier par bloc : cartographie, cas de test validés, statut
+```
+
+## Règles de maintenance
+
+- Une décision nouvelle = un nouvel ADR. Une décision remplacée = nouvel ADR qui la remplace, l'ancien passe au statut « Remplacée par ADR-XXXX ».
+- Les documents de `product/` et `architecture/` reflètent l'état **actuel** : les mettre à jour quand un bloc les modifie.
+- Garder les documents courts et ciblés : mieux vaut un fichier de plus qu'un fichier trop long.
