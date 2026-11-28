@@ -1,0 +1,26 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Versions shared by several workspace packages: bump them once here.
+catalog:
+  "@types/node": ^26.6.0
+  # typescript-eslint supports TypeScript >=4.8.4 <6.1.0: stay on 6.0.x.
+  typescript: ~6.0.3
+  vitest: ^5.1.2
+  zod: ^4.6.0
+
+# Supply-chain hardening: ignore versions published less than 3 days ago
+# (compromised releases are usually pulled within that window).
+minimumReleaseAge: 4320
+
+# No dependency may run install scripts: none of the selected packages
+# needs one (better-sqlite3 13 ships prebuilt binaries).
+allowBuilds: {}
+strictDepBuilds: true
+
+peerDependencyRules:
+  allowedVersions:
+    # eslint-plugin-jsx-a11y 6.10.2 does not declare ESLint 10 yet.
+    # Remove once an official release supports it.
+    eslint-plugin-jsx-a11y>eslint: "10"

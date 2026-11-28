@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // Browser code, bundled by Vite. Kept apart from the Node-side
+  // configuration (../tsconfig.json) so Node globals cannot leak in.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    // ES2023 matches the browsers targeted by Vite's default build target
+    // (Safari 16.4+): newer APIs would type-check but fail on older iPhones.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client"]
+  },
+  "include": ["."]
+}

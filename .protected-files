@@ -1,0 +1,21 @@
+# Protected files: owned by the test-writer agent; the developer agent never
+# creates, modifies, moves or deletes them.
+# One glob per line, relative to the repository root (matched with Node's
+# path.matchesGlob). Empty lines and lines starting with # are ignored.
+# Mirrors the "Fichiers protégés" section of docs/conventions/testing.md.
+
+# Tests
+**/*.test.ts
+**/*.test.tsx
+apps/web/e2e/**
+**/fixtures/**
+**/test-utils/**
+
+# Test configuration
+**/vitest.config.*
+**/vitest.workspace.*
+**/playwright.config.*
+
+# The integrity check itself (decision 39)
+scripts/check-test-integrity.*
+.protected-files
