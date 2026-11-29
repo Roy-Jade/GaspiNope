@@ -28,6 +28,10 @@ export const BASE_FILES: Readonly<Record<string, string>> = {
   "vitest.config.ts": "// root vitest config\n",
   "apps/web/e2e/x/y.ts": "// deeply nested e2e helper\n",
   "a/fixtures/b/c.json": "{}\n",
+  // Protected file whose name starts with a dot (TC-00.67).
+  "a/fixtures/b/.gitkeep": "",
+  // The repository's own ignore rules (TC-00.74, TC-00.75).
+  ".gitignore": "node_modules/\n",
   "scripts/check-test-integrity.ts": "// integrity script\n",
   "eslint.config.ts": "// eslint\n",
   "tsconfig.base.json": "{}\n",

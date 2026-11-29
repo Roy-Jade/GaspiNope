@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -37,5 +38,35 @@ describe("startServer", () => {
       startServer(config, { migrationsFolder: BROKEN_MIGRATIONS }),
     ).rejects.toThrow(/0002-broken/);
     expect(await isPortOpen(port)).toBe(false);
+  });
+
+  // TC-00.83
+  it("creates the missing parent folders of the database file", async () => {
+    const databasePath = join(
+      tempDir.path,
+      "missing",
+      "nested",
+      "gaspinope.db",
+    );
+    const config: Config = {
+      host: "127.0.0.1",
+      port: await getFreePort(),
+      logLevel: "silent",
+      databasePath,
+      webDistPath: WEB_DIST_FIXTURE,
+    };
+
+    const app = await startServer(config);
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/health",
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect((await stat(databasePath)).isFile()).toBe(true);
+    } finally {
+      await app.close();
+    }
   });
 });

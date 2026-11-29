@@ -66,4 +66,93 @@ describe("error handling", () => {
       await db.destroy();
     }
   });
+
+  // TC-00.77
+  it.each(["/%E0%A4%A", "/api/v1/%E0%A4%A"])(
+    "answers 400 VALIDATION_ERROR as Problem Details for the malformed URL %s",
+    async (url) => {
+      const { app, db } = await createTestApp();
+
+      try {
+        const response = await app.inject({ method: "GET", url });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.headers["content-type"]).toMatch(
+          /^application\/problem\+json/,
+        );
+        const body = response.json<unknown>();
+        expect(body).toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+        expect(problemDetailsSchema.safeParse(body).success).toBe(true);
+        expect(response.body).not.toContain("%E0%A4%A");
+      } finally {
+        await app.close();
+        await db.destroy();
+      }
+    },
+  );
+
+  // TC-00.81 (validated: the message of a non-framework client error is not sent)
+  it("treats any error carrying a 4xx status as a client error, logged as a warning", async () => {
+    const logs = createLogCapture();
+    const { app, db } = await createTestApp({
+      logger: { level: "info", stream: logs.stream },
+    });
+    app.get("/api/v1/__test/conflict", () => {
+      throw Object.assign(new Error("secret detail /var/data"), {
+        statusCode: 409,
+      });
+    });
+
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/v1/__test/conflict",
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.headers["content-type"]).toMatch(
+        /^application\/problem\+json/,
+      );
+      const body = response.json<unknown>();
+      expect(body).toMatchObject({ status: 409, code: "VALIDATION_ERROR" });
+      expect(problemDetailsSchema.safeParse(body).success).toBe(true);
+      expect(response.body).not.toContain("secret detail");
+      expect(response.body).not.toContain("/var/data");
+      const entries = logs.entries();
+      const warnings = entries.filter((entry) => entry.level === 40);
+      expect(warnings.length).toBeGreaterThan(0);
+      expect(
+        warnings.some((entry) => JSON.stringify(entry).includes('"stack"')),
+      ).toBe(false);
+      expect(entries.filter((entry) => Number(entry.level) >= 50)).toEqual([]);
+    } finally {
+      await app.close();
+      await db.destroy();
+    }
+  });
+
+  // TC-00.82
+  it("answers 404 Problem Details for an unknown percent-encoded API path, never the front page", async () => {
+    const { app, db } = await createTestApp();
+
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/%61pi/v1/nope",
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.headers["content-type"]).toMatch(
+        /^application\/problem\+json/,
+      );
+      expect(response.json<unknown>()).toMatchObject({
+        status: 404,
+        code: "NOT_FOUND",
+      });
+      expect(response.body).not.toContain("WEB-DIST-FIXTURE-INDEX");
+    } finally {
+      await app.close();
+      await db.destroy();
+    }
+  });
 });

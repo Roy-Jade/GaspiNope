@@ -67,6 +67,22 @@ test.describe("home page", () => {
     await expect(page.getByRole("status")).toHaveText(AVAILABLE);
   });
 
+  // TC-00.85 (validated: the real delay is awaited, about 10 s)
+  test("shows the unavailable status when the server does not answer in time", async ({
+    page,
+  }) => {
+    test.setTimeout(40_000);
+    // Held and never released: the server never answers.
+    await delayHealth(page);
+
+    await page.goto("/");
+
+    await expect(page.getByRole("status")).toHaveText(CHECKING);
+    await expect(page.getByRole("status")).toHaveText(UNAVAILABLE, {
+      timeout: 25_000,
+    });
+  });
+
   // TC-00.41
   test("calls the health API with a relative URL on the page origin", async ({
     page,

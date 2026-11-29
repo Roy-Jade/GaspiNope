@@ -214,6 +214,167 @@ describe("check-test-integrity", () => {
   });
 });
 
+describe("check-test-integrity (after review pass 1)", () => {
+  let sandbox: GitSandbox;
+
+  beforeEach(async () => {
+    sandbox = await createGitSandbox();
+  });
+
+  afterEach(async () => {
+    await sandbox.cleanup();
+  });
+
+  /** True if one output line names both the path and the index flag. */
+  function namesFlag(output: string, path: string, flag: string): boolean {
+    return output
+      .split("\n")
+      .some((line) => line.includes(path) && line.includes(flag));
+  }
+
+  // TC-00.66
+  it.each([
+    "a/fixtures/x/.0003-evil.ts",
+    "src/.hidden.test.ts",
+    "apps/web/e2e/.hidden/a.spec.ts",
+  ])("detects the untracked dot-named protected file %s", async (path) => {
+    await sandbox.write(path, "// hidden\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(statusLine("added", path));
+  });
+
+  // TC-00.67
+  it("detects a modification of a dot-named protected file", async () => {
+    await sandbox.write("a/fixtures/b/.gitkeep", "// changed\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(
+      statusLine("modified", "a/fixtures/b/.gitkeep"),
+    );
+  });
+
+  // TC-00.68
+  it("does not treat every dot-named file as protected", async () => {
+    await sandbox.write("src/.notes.md", "notes\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(0);
+  });
+
+  // TC-00.69
+  it.each(["skip-worktree", "assume-unchanged"] as const)(
+    "fails on a protected file marked %s and then modified",
+    async (flag) => {
+      sandbox.git("update-index", `--${flag}`, "src/app.test.ts");
+      await sandbox.write("src/app.test.ts", "// weakened test\n");
+
+      const result = sandbox.check();
+
+      expect(result.code).toBe(1);
+      expect(namesFlag(result.output, "src/app.test.ts", flag)).toBe(true);
+    },
+  );
+
+  // TC-00.70
+  it.each(["skip-worktree", "assume-unchanged"] as const)(
+    "fails on a protected file marked %s even without content change",
+    (flag) => {
+      sandbox.git("update-index", `--${flag}`, "src/app.test.ts");
+
+      const result = sandbox.check();
+
+      expect(result.code).toBe(1);
+      expect(namesFlag(result.output, "src/app.test.ts", flag)).toBe(true);
+    },
+  );
+
+  // TC-00.71
+  it("ignores an unprotected file marked skip-worktree", () => {
+    sandbox.git("update-index", "--skip-worktree", "src/app.ts");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(0);
+  });
+
+  // TC-00.72
+  it("detects a new protected file excluded only by .git/info/exclude", async () => {
+    await sandbox.write(".git/info/exclude", "extra.test.ts\n");
+    await sandbox.write("src/extra.test.ts", "// hidden test\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(statusLine("added", "src/extra.test.ts"));
+  });
+
+  // TC-00.73
+  it("detects a new protected file excluded only by core.excludesFile", async () => {
+    await sandbox.write(".git/global-excludes", "extra.test.ts\n");
+    sandbox.git(
+      "config",
+      "core.excludesFile",
+      `${sandbox.dir}/.git/global-excludes`,
+    );
+    await sandbox.write("src/extra.test.ts", "// hidden test\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(statusLine("added", "src/extra.test.ts"));
+  });
+
+  // TC-00.74
+  it("ignores protected-looking files under a folder ignored by the repository .gitignore", async () => {
+    await sandbox.write("node_modules/pkg/x.test.ts", "// dependency\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(0);
+    expect(result.output).not.toContain("node_modules/pkg/x.test.ts");
+  });
+
+  // TC-00.75
+  it("warns without failing when .gitignore files changed", async () => {
+    await sandbox.write(".gitignore", "node_modules/\n*.test.ts\n");
+    await sandbox.write("apps/web/.gitignore", "dist/\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(0);
+    expect(result.output).toMatch(/warning/i);
+    expect(result.output).toMatch(statusLine("modified", ".gitignore"));
+    expect(result.output).toMatch(statusLine("added", "apps/web/.gitignore"));
+  });
+
+  // TC-00.76
+  it("warns without failing when type declarations or formatting and npm settings changed", async () => {
+    const added = [
+      "types/global.d.ts",
+      ".prettierignore",
+      "prettier.config.ts",
+      ".npmrc",
+    ];
+    for (const path of added) {
+      await sandbox.write(path, "// changed\n");
+    }
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(0);
+    expect(result.output).toMatch(/warning/i);
+    for (const path of added) {
+      expect(result.output).toMatch(statusLine("added", path));
+    }
+  });
+});
+
 describe(".protected-files of the repository", () => {
   // TC-00.55
   it("lists the patterns of testing.md plus the integrity script and itself", async () => {

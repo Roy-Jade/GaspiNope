@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { Kysely } from "kysely";
+import { problemDetailsSchema } from "@gaspinope/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "./core/db/database.ts";
 import { createLogCapture } from "./test-utils/log-capture.ts";
@@ -102,6 +103,72 @@ describe("front static files", () => {
     expect(response.headers["content-type"]).toMatch(/^text\/html/);
     expect(response.body).toBe(indexHtml);
   });
+});
+
+describe("static files with unsatisfiable conditional headers", () => {
+  const cases = [
+    { id: "TC-00.78", header: { range: "bytes=999999-" }, status: 416 },
+    { id: "TC-00.79", header: { "if-match": '"nope"' }, status: 412 },
+  ] as const;
+
+  // TC-00.78, TC-00.79
+  it.each(cases)(
+    "answers $status VALIDATION_ERROR as Problem Details ($id)",
+    async ({ header, status }) => {
+      const { app, db } = await createTestApp();
+
+      try {
+        const response = await app.inject({
+          method: "GET",
+          url: "/assets/app.js",
+          headers: header,
+        });
+
+        expect(response.statusCode).toBe(status);
+        expect(response.headers["content-type"]).toMatch(
+          /^application\/problem\+json/,
+        );
+        const body = response.json<unknown>();
+        expect(body).toMatchObject({ status, code: "VALIDATION_ERROR" });
+        expect(problemDetailsSchema.safeParse(body).success).toBe(true);
+      } finally {
+        await app.close();
+        await db.destroy();
+      }
+    },
+  );
+
+  // TC-00.80
+  it.each(cases)(
+    "logs the $status client error as a warning without stack trace ($id)",
+    async ({ header }) => {
+      const logs = createLogCapture();
+      const { app, db } = await createTestApp({
+        logger: { level: "info", stream: logs.stream },
+      });
+
+      try {
+        await app.inject({
+          method: "GET",
+          url: "/assets/app.js",
+          headers: header,
+        });
+
+        const entries = logs.entries();
+        const warnings = entries.filter((entry) => entry.level === 40);
+        expect(warnings.length).toBeGreaterThan(0);
+        expect(
+          warnings.some((entry) => JSON.stringify(entry).includes('"stack"')),
+        ).toBe(false);
+        expect(entries.filter((entry) => Number(entry.level) >= 50)).toEqual(
+          [],
+        );
+      } finally {
+        await app.close();
+        await db.destroy();
+      }
+    },
+  );
 });
 
 describe("missing front build", () => {

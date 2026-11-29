@@ -57,4 +57,30 @@ describe("fetchServerStatus", () => {
 
     await expect(fetchServerStatus(fetchFn)).resolves.toBe("unavailable");
   });
+
+  // TC-00.84
+  it("reports the server as unavailable when it does not answer within the delay", async () => {
+    let receivedSignal: AbortSignal | undefined;
+    const neverAnswers: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        receivedSignal = init?.signal ?? undefined;
+        receivedSignal?.addEventListener("abort", () => {
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        });
+      });
+    // Upper bound for the test itself, far above the injected delay.
+    const guard = new Promise<"still pending">((resolve) => {
+      setTimeout(() => {
+        resolve("still pending");
+      }, 1_000);
+    });
+
+    const result = await Promise.race([
+      fetchServerStatus(neverAnswers, { timeoutMs: 20 }),
+      guard,
+    ]);
+
+    expect(result).toBe("unavailable");
+    expect(receivedSignal?.aborted).toBe(true);
+  });
 });
