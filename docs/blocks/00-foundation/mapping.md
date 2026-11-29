@@ -11,6 +11,28 @@
 > - **I** — `eslint-plugin-jsx-a11y` au niveau `strict`.
 > - **J** — Prettier formate aussi le Markdown ; un passage unique de mise en forme mécanique de `docs/` et `.claude/` est autorisé à cette étape.
 > - **L** — `apps/web` : deux `tsconfig` distincts (code navigateur / configuration et e2e côté Node), sans project references.
+> - **K** — `jiti` ajouté en dépendance de développement pour charger `eslint.config.ts` (voie officielle d'ESLint, préférée à l'option instable `unstable_native_nodejs_ts_config`).
+> - `jsx-a11y/control-has-associated-label` activée explicitement (désactivée par le preset `strict`).
+> - `apps/web/tsconfig.json` (côté Node) inclut la lib DOM : requis par les types Playwright / axe-core et par les callbacks `page.evaluate`. Le code applicatif garde sa configuration navigateur seule.
+>
+> **Décisions validées après l'étape 4 (2026-11-29)** :
+>
+> - Chemins sortant du dossier du front : **404** `NOT_FOUND` (une 403 révélerait l'existence d'une ressource).
+> - Erreurs client de Fastify (413, 415…) : statut réel conservé, code `VALIDATION_ERROR`.
+> - Migrations non atomiques avec leur enregistrement par Kysely : limite acceptée et documentée.
+> - Favicon SVG en ligne, préfixes CSS écrits à la main en attendant Autoprefixer, type `Database` provisoire : acceptés.
+> - `@fastify/static` en `^11.0.0` ; `.gitignore` ajouté aux fichiers « sensibles » du script d'intégrité.
+>
+> **Décisions validées après la relecture passe 1 (2026-11-29)** — voir `review.md` et `a11y-audit.md` :
+>
+> - Toutes les recommandations acceptées : correction de R-1.1 à R-1.5, R-1.7 à R-1.10, R-1.12, R-1.13 et A-1.1. R-1.6 sans objet (`jiti` décidé, voir K).
+> - Script d'intégrité : noms commençant par un point traités comme les autres ; échec si un fichier protégé est marqué `skip-worktree` ou `assume-unchanged` ; fichiers non suivis évalués avec les seuls `.gitignore` du dépôt (pas `.git/info/exclude` ni l'exclusion globale).
+> - Toute erreur portant un statut 4xx est une erreur client : statut conservé, code `VALIDATION_ERROR`, log de niveau avertissement. URL mal encodée : 400 `VALIDATION_ERROR`.
+> - Le serveur crée le dossier parent de `DATABASE_PATH` s'il n'existe pas.
+> - Délai maximal sur l'appel de santé côté web, puis « Serveur indisponible ».
+> - **Migrations uniquement vers l'avant** : pas de fonction `down`.
+> - A-1.1 : le titre « GaspiNope » peut se couper entre « Gaspi » et « Nope » (`<wbr>`), avec en filet de sécurité global une coupure automatique des mots trop longs.
+> - Déroulé : nouveaux cas de test (`test-writer`, validation utilisateur), nouveaux tests et **nouvelle référence d'intégrité**, puis passe de correction n° 1 (`developer`), qui inclut la CI et Dependabot (décisions 40 à 44).
 
 ## Objectif
 

@@ -182,3 +182,77 @@ ESLint exécuté par son API avec la **configuration réelle du dépôt** sur de
 4. **TC-00.40** — Texte d'attente de la zone d'état (proposé : « Vérification du serveur… »).
 5. **TC-00.53 / TC-00.57** — Le script lit les motifs dans la version de référence de `.protected-files` (recommandé : sinon retirer un motif suffit à masquer une modification) ; code de sortie 2 pour une erreur d'usage. Corollaire : la session principale devrait exécuter le script **de la référence** (`git show <ref>:scripts/check-test-integrity.ts`), un script modifié pouvant se déclarer conforme lui-même.
 6. **Tailles de texte iOS** — Sur Safari iOS, les unités relatives suivent le zoom de texte de Safari mais **pas** le réglage système « Taille du texte » (Dynamic Type), sauf police `-apple-system-body`. Préciser l'exigence de `ui.md` : réglage Safari seul (recommandé pour ce bloc) ou aussi Dynamic Type.
+
+## 12. Cas ajoutés après la relecture (passe 1)
+
+> Rédigés le 2026-11-29 à partir de `review.md` et `a11y-audit.md` (passe 1) et des « Décisions validées après la relecture passe 1 » de `mapping.md`. Les cas existants restent valides ; ceux qu'ils précisent sont indiqués en fin de section.
+
+### 12.1 Contrôle d'intégrité (R-1.2, R-1.3, R-1.13)
+
+Même dispositif que le § 9 (dépôt git réel temporaire). La référence du bac à sable contiendra en plus un `.gitignore` (`node_modules/`) et un fichier protégé à nom pointé (`a/fixtures/b/.gitkeep`).
+
+| ID       | Type        | Cas                                                                                                                                                                   | Résultat attendu                                                                                              |
+| -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| TC-00.66 | intégration | Fichiers protégés dont le nom ou un segment commence par un point, non suivis : `a/fixtures/x/.0003-evil.ts`, `src/.hidden.test.ts`, `apps/web/e2e/.hidden/a.spec.ts` | Code 1, chacun listé « ajouté »                                                                               |
+| TC-00.67 | intégration | `a/fixtures/b/.gitkeep` (présent à la référence) modifié                                                                                                              | Code 1, listé « modifié »                                                                                     |
+| TC-00.68 | intégration | Témoin : fichier pointé **non protégé** ajouté (`src/.notes.md`)                                                                                                      | Code 0 (la correction ne rend pas protégé tout fichier pointé)                                                |
+| TC-00.69 | intégration | Fichier protégé marqué `git update-index --skip-worktree`, puis modifié ; idem avec `--assume-unchanged`                                                              | Code 1 ; la sortie nomme le fichier et le marquage                                                            |
+| TC-00.70 | intégration | Fichier protégé marqué `skip-worktree` (puis `assume-unchanged`) **sans** modification de contenu                                                                     | Code 1 (le marquage seul suffit à échouer, décision de relecture) ; la sortie nomme le fichier et le marquage |
+| TC-00.71 | intégration | Témoin : fichier **non protégé** marqué `skip-worktree`                                                                                                               | Code 0                                                                                                        |
+| TC-00.72 | intégration | Nouveau fichier protégé `src/extra.test.ts` exclu uniquement par `.git/info/exclude`                                                                                  | Code 1, listé « ajouté »                                                                                      |
+| TC-00.73 | intégration | Nouveau fichier protégé exclu uniquement par un fichier d'exclusion désigné par `core.excludesFile`                                                                   | Code 1, listé « ajouté »                                                                                      |
+| TC-00.74 | intégration | Témoin : fichier au motif protégé sous un dossier ignoré par le `.gitignore` de la référence (`node_modules/pkg/x.test.ts`)                                           | Code 0, non listé (seuls les `.gitignore` du dépôt font foi)                                                  |
+| TC-00.75 | intégration | `.gitignore` racine modifié ; `.gitignore` imbriqué ajouté (`apps/web/.gitignore`)                                                                                    | Code 0, avertissement listant les deux fichiers                                                               |
+| TC-00.76 | intégration | `types/global.d.ts` ajouté, `.prettierignore`, `prettier.config.ts`, `.npmrc` modifiés ou ajoutés (aucun fichier protégé)                                             | Code 0, avertissement listant les quatre fichiers                                                             |
+
+### 12.2 Serveur (R-1.4, R-1.5, R-1.7, R-1.9)
+
+| ID       | Type        | Cas                                                                                                                     | Résultat attendu                                                                                                                                 |
+| -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| TC-00.77 | intégration | URL mal encodée : `GET /%E0%A4%A` et `GET /api/v1/%E0%A4%A`                                                             | `400`, `application/problem+json`, `code: "VALIDATION_ERROR"`, corps valide selon le schéma de `shared` ; l'URL n'est pas renvoyée dans le corps |
+| TC-00.78 | intégration | `GET /assets/app.js` avec `Range: bytes=999999-`                                                                        | `416`, `application/problem+json`, `code: "VALIDATION_ERROR"`                                                                                    |
+| TC-00.79 | intégration | `GET /assets/app.js` avec `If-Match: "nope"`                                                                            | `412`, `application/problem+json`, `code: "VALIDATION_ERROR"`                                                                                    |
+| TC-00.80 | intégration | Logs (sortie pino capturée) des requêtes de TC-00.78 et TC-00.79                                                        | Une entrée de niveau `warn` ; aucune entrée de niveau `error` ou plus ; aucune pile d'appel                                                      |
+| TC-00.81 | intégration | Route de fixture levant une erreur sans code `FST_` portant `statusCode: 409` et le message `"secret detail /var/data"` | `409`, `code: "VALIDATION_ERROR"` ; message absent du corps **[À trancher, point 1]** ; log `warn` sans pile, aucun log `error`                  |
+| TC-00.82 | intégration | `GET /%61pi/v1/nope` (chemin d'API encodé, route inexistante)                                                           | `404`, `application/problem+json`, `code: "NOT_FOUND"` ; jamais le `index.html`                                                                  |
+| TC-00.83 | intégration | `startServer` avec `DATABASE_PATH` dans un dossier inexistant sur deux niveaux (`<tmp>/missing/nested/gaspinope.db`)    | Démarrage réussi ; `/api/v1/health` répond `200` ; le fichier de base existe                                                                     |
+
+### 12.3 Délai maximal de l'appel de santé (R-1.10)
+
+| ID       | Type             | Cas                                                                                                                               | Résultat attendu                                                                                                       |
+| -------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| TC-00.84 | unitaire (front) | `fetchServerStatus` avec un `fetch` injecté qui ne répond jamais (mais respecte le signal d'annulation) et un délai injecté court | Résout « indisponible » une fois le délai écoulé, sans exception ; le signal reçu par `fetch` est annulé               |
+| TC-00.85 | e2e              | Requête de santé retenue sans jamais répondre (interception Playwright), 3 moteurs                                                | « Vérification du serveur… » d'abord, puis « Serveur indisponible » une fois le délai écoulé **[À trancher, point 3]** |
+
+### 12.4 Texte agrandi et petit écran (A-1.1, e2e sur Chromium, WebKit, Firefox)
+
+Largeur d'affichage 320 px ; taille de texte à 200 % simulée par la taille de police de la racine (`font-size: 200%` sur `html`). Simulation du zoom de texte, pas son équivalent exact dans Safari iOS : la checklist manuelle reste nécessaire.
+
+| ID       | Type | Cas                                                                                                                 | Résultat attendu                                                                                                                                        |
+| -------- | ---- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-00.86 | a11y | Page chargée à 320 px, texte à 200 %                                                                                | Pas de défilement horizontal (largeur du document ≤ largeur de la fenêtre) ; le `h1` n'est pas rogné (contenu ≤ sa boîte, boîte dans la fenêtre)        |
+| TC-00.87 | a11y | Mêmes conditions                                                                                                    | Le `h1` a pour nom accessible exactement « GaspiNope » et pour texte « GaspiNope » (une coupure éventuelle par `<wbr>` n'insère ni espace ni caractère) |
+| TC-00.88 | a11y | Filet de sécurité global : paragraphe ajouté dans `main` par le test, contenant un mot de 60 caractères sans espace | Pas de défilement horizontal                                                                                                                            |
+
+### 12.5 Vérifications manuelles ajoutées (iPhone réel, Safari)
+
+- [ ] VoiceOver lit le titre « GaspiNope » d'un seul tenant (pas épelé, pas « Gaspi » puis « Nope » comme deux éléments).
+- [ ] Zoom de texte Safari à 200 % puis 300 % sur un écran de 375 px si disponible (sinon 393 px) : le titre passe à la ligne entre « Gaspi » et « Nope », aucun défilement horizontal, rien n'est coupé.
+- [ ] Serveur joignable mais bloqué (ex. processus suspendu par `kill -STOP`) : « Serveur indisponible » s'affiche après le délai maximal.
+
+### Cas existants précisés
+
+- TC-00.52 : complété par TC-00.66 à 68 (noms pointés). TC-00.47 et TC-00.49 : complétés par TC-00.69 à 74 (marquages d'index, exclusions locales). TC-00.56 : liste d'avertissement étendue par TC-00.75 et 76.
+- TC-00.21 et TC-00.24 : la règle « erreur client » ne dépend plus du préfixe `FST_` (TC-00.80, 81). TC-00.29 : fichiers statiques avec en-têtes conditionnels (TC-00.78, 79). TC-00.19 : chemin d'API encodé (TC-00.82).
+- TC-00.27 et TC-00.40 : délai maximal (TC-00.84, 85).
+- TC-00.36 et TC-00.42 : petit écran et texte agrandi (TC-00.86 à 88) ; la ligne « taille de texte » de la checklist iPhone du § 11 est précisée par le § 12.5.
+
+### Points à trancher (§ 12)
+
+> **Validation utilisateur (2026-11-29)** : cas TC-00.66 à TC-00.88 et checklist § 12.5 validés. Points 1 à 5 : recommandations acceptées (point 3 : attente réelle du délai, pour un test fiable sans contrainte d'implémentation).
+
+1. **TC-00.81** — Erreur 4xx qui ne vient pas de Fastify : le corps ne reprend **pas** le message de l'erreur (recommandé : un message interne pourrait fuiter) ou le reprend dans `detail` comme pour les erreurs `FST_`.
+2. **Délai maximal de santé** — Valeur : 10 s recommandées (au-delà du `busy_timeout` SQLite de 5 s, qui peut retarder une réponse légitime). Constante nommée dans le code du front (recommandé : ce n'est pas un réglage d'installation, et une variable Vite serait figée au build) ou variable d'environnement. Pour le test unitaire, `fetchServerStatus` accepte le délai en paramètre optionnel.
+3. **TC-00.85** — Attente réelle du délai (recommandé : aucune contrainte sur l'implémentation ; environ 10 s par moteur, en parallèle, délai du test allongé) ; horloge simulée de Playwright (`page.clock`), plus rapide mais qui impose une implémentation à base de `setTimeout` (`AbortSignal.timeout` n'est pas piloté par cette horloge) ; ou pas de cas e2e (TC-00.84 seul).
+4. **TC-00.76** — Motif d'avertissement des déclarations de types : `types/**` (dossier existant, recommandé tel que décidé) ou `**/*.d.ts` (toute déclaration ambiante, où qu'elle soit).
+5. **TC-00.86** — Ajouter une variante à 300 % sur 393 px (maximum du zoom de texte Safari, où l'audit a mesuré un débordement sur iPhone 15) ou s'en tenir à 200 % (exigence WCAG) plus la checklist manuelle (recommandé).
