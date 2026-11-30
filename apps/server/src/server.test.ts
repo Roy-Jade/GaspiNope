@@ -11,6 +11,9 @@ import { createTempDir, type TempDir } from "./test-utils/temp-dir.ts";
 const BROKEN_MIGRATIONS = fileURLToPath(
   new URL("./core/db/fixtures/migrations-broken", import.meta.url),
 );
+const WITH_DOWN_MIGRATIONS = fileURLToPath(
+  new URL("./core/db/fixtures/migrations-with-down", import.meta.url),
+);
 
 describe("startServer", () => {
   let tempDir: TempDir;
@@ -37,6 +40,23 @@ describe("startServer", () => {
     await expect(
       startServer(config, { migrationsFolder: BROKEN_MIGRATIONS }),
     ).rejects.toThrow(/0002-broken/);
+    expect(await isPortOpen(port)).toBe(false);
+  });
+
+  // TC-00.95
+  it("rejects before listening when a migration exports down", async () => {
+    const port = await getFreePort();
+    const config: Config = {
+      host: "127.0.0.1",
+      port,
+      logLevel: "silent",
+      databasePath: join(tempDir.path, "with-down.db"),
+      webDistPath: WEB_DIST_FIXTURE,
+    };
+
+    await expect(
+      startServer(config, { migrationsFolder: WITH_DOWN_MIGRATIONS }),
+    ).rejects.toThrow(/0002-with-down/);
     expect(await isPortOpen(port)).toBe(false);
   });
 

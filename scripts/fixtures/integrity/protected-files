@@ -13,5 +13,6 @@ apps/web/e2e/**
 **/vitest.workspace.*
 **/playwright.config.*
 
+**/.gitignore
 scripts/check-test-integrity.*
 .protected-files

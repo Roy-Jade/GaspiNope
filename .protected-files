@@ -16,6 +16,10 @@ apps/web/e2e/**
 **/vitest.workspace.*
 **/playwright.config.*
 
+# Ignore rules: they decide which untracked files the integrity check sees,
+# so changing one could hide a new test (user decision 2026-11-30).
+**/.gitignore
+
 # The integrity check itself (decision 39)
 scripts/check-test-integrity.*
 .protected-files

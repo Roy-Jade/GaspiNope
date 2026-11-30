@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   createGitSandbox,
+  readProtectedFilesFixture,
   statusLine,
   type GitSandbox,
 } from "./test-utils/git-sandbox.ts";
@@ -384,9 +385,157 @@ describe("check-test-integrity (after review pass 1)", () => {
   });
 });
 
+describe("check-test-integrity (after review pass 2)", () => {
+  let sandbox: GitSandbox;
+
+  beforeEach(async () => {
+    sandbox = await createGitSandbox();
+  });
+
+  afterEach(async () => {
+    await sandbox.cleanup();
+  });
+
+  // TC-00.89
+  it("ignores a git replace object standing in for the reference commit", async () => {
+    // A parentless commit whose tree holds the weakened test, then swapped
+    // in for the reference: through it, git sees no difference.
+    await sandbox.write("src/app.test.ts", "// weakened test\n");
+    sandbox.git("add", "src/app.test.ts");
+    const weakenedTree = sandbox.git("write-tree");
+    const weakenedCommit = sandbox.git(
+      "commit-tree",
+      weakenedTree,
+      "-m",
+      "weakened",
+    );
+    sandbox.git("replace", sandbox.ref, weakenedCommit);
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(statusLine("modified", "src/app.test.ts"));
+  });
+
+  // TC-00.90 (a)
+  it("ignores a git replace object standing in for a protected blob", async () => {
+    const originalBlob = sandbox.git(
+      "rev-parse",
+      `${sandbox.ref}:src/app.test.ts`,
+    );
+    await sandbox.write("src/app.test.ts", "// weakened test\n");
+    const weakenedBlob = sandbox.git("hash-object", "-w", "src/app.test.ts");
+    sandbox.git("replace", originalBlob, weakenedBlob);
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(statusLine("modified", "src/app.test.ts"));
+  });
+
+  // TC-00.90 (b)
+  it("ignores a git replace object standing in for the reference .protected-files", async () => {
+    const protectedFiles = await readFile(
+      `${sandbox.dir}/.protected-files`,
+      "utf8",
+    );
+    const originalBlob = sandbox.git(
+      "rev-parse",
+      `${sandbox.ref}:.protected-files`,
+    );
+    await sandbox.write(
+      ".git/weakened-protected-files",
+      protectedFiles.replace("**/*.test.ts\n", ""),
+    );
+    const weakenedBlob = sandbox.git(
+      "hash-object",
+      "-w",
+      ".git/weakened-protected-files",
+    );
+    sandbox.git("replace", originalBlob, weakenedBlob);
+    await sandbox.write("src/app.test.ts", "// weakened test\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(statusLine("modified", "src/app.test.ts"));
+  });
+
+  // TC-00.99 (user decision 2026-11-30: git clean filters are in scope)
+  it("compares protected files without applying git clean filters", async () => {
+    // The local filter hands git the reference content whatever the file
+    // holds, so git sees no difference for the weakened test.
+    await sandbox.write(".git/original-app.test.ts", "// test\n");
+    await sandbox.write(
+      ".git/info/attributes",
+      "src/app.test.ts filter=keep\n",
+    );
+    sandbox.git(
+      "config",
+      "filter.keep.clean",
+      `cat "${sandbox.dir}/.git/original-app.test.ts"`,
+    );
+    await sandbox.write("src/app.test.ts", "// weakened test\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(statusLine("modified", "src/app.test.ts"));
+  });
+
+  // TC-00.91
+  it("ignores a .gitignore written under a folder ignored by the repository", async () => {
+    await sandbox.write("node_modules/.cache/tool/.gitignore", "*\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(0);
+    expect(result.output).not.toContain("node_modules/.cache/tool/.gitignore");
+  });
+
+  // TC-00.92 (validated: only the .gitignore line is required)
+  it("detects a new nested .gitignore that ignores itself", async () => {
+    await sandbox.write("apps/x/.gitignore", ".gitignore\n*.test.ts\n");
+    await sandbox.write("apps/x/a.test.ts", "// hidden test\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(statusLine("added", "apps/x/.gitignore"));
+  });
+});
+
+describe("check-test-integrity with a .protected-files without **/.gitignore", () => {
+  let sandbox: GitSandbox;
+
+  beforeEach(async () => {
+    const protectedFiles = (await readProtectedFilesFixture()).replace(
+      "**/.gitignore\n",
+      "",
+    );
+    sandbox = await createGitSandbox({ protectedFiles });
+  });
+
+  afterEach(async () => {
+    await sandbox.cleanup();
+  });
+
+  // TC-00.93 (validated: .protected-files is the single source of patterns)
+  it("does not protect .gitignore through a pattern built into the script", async () => {
+    expect(
+      await readFile(`${sandbox.dir}/.protected-files`, "utf8"),
+    ).not.toContain("**/.gitignore");
+    await sandbox.write(".gitignore", "node_modules/\ndist/\n");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(0);
+  });
+});
+
 describe(".protected-files of the repository", () => {
-  // TC-00.55
-  it("lists the patterns of testing.md plus the integrity script and itself", async () => {
+  // TC-00.55 (reinforced after review pass 2: **/.gitignore)
+  it("lists the patterns of testing.md plus the integrity script, itself and .gitignore files", async () => {
     const content = await readFile(
       fileURLToPath(new URL("../.protected-files", import.meta.url)),
       "utf8",
@@ -408,6 +557,8 @@ describe(".protected-files of the repository", () => {
         "**/playwright.config.*",
         "scripts/check-test-integrity.*",
         ".protected-files",
+        // Validated after review pass 2 (R-2.2): single source of patterns.
+        "**/.gitignore",
       ]),
     );
   });

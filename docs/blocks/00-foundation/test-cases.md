@@ -213,16 +213,16 @@ Même dispositif que le § 9 (dépôt git réel temporaire). La référence du b
 | TC-00.78 | intégration | `GET /assets/app.js` avec `Range: bytes=999999-`                                                                        | `416`, `application/problem+json`, `code: "VALIDATION_ERROR"`                                                                                    |
 | TC-00.79 | intégration | `GET /assets/app.js` avec `If-Match: "nope"`                                                                            | `412`, `application/problem+json`, `code: "VALIDATION_ERROR"`                                                                                    |
 | TC-00.80 | intégration | Logs (sortie pino capturée) des requêtes de TC-00.78 et TC-00.79                                                        | Une entrée de niveau `warn` ; aucune entrée de niveau `error` ou plus ; aucune pile d'appel                                                      |
-| TC-00.81 | intégration | Route de fixture levant une erreur sans code `FST_` portant `statusCode: 409` et le message `"secret detail /var/data"` | `409`, `code: "VALIDATION_ERROR"` ; message absent du corps **[À trancher, point 1]** ; log `warn` sans pile, aucun log `error`                  |
+| TC-00.81 | intégration | Route de fixture levant une erreur sans code `FST_` portant `statusCode: 409` et le message `"secret detail /var/data"` | `409`, `code: "VALIDATION_ERROR"` ; message absent du corps ; log `warn` sans pile, aucun log `error`                                            |
 | TC-00.82 | intégration | `GET /%61pi/v1/nope` (chemin d'API encodé, route inexistante)                                                           | `404`, `application/problem+json`, `code: "NOT_FOUND"` ; jamais le `index.html`                                                                  |
 | TC-00.83 | intégration | `startServer` avec `DATABASE_PATH` dans un dossier inexistant sur deux niveaux (`<tmp>/missing/nested/gaspinope.db`)    | Démarrage réussi ; `/api/v1/health` répond `200` ; le fichier de base existe                                                                     |
 
 ### 12.3 Délai maximal de l'appel de santé (R-1.10)
 
-| ID       | Type             | Cas                                                                                                                               | Résultat attendu                                                                                                       |
-| -------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| TC-00.84 | unitaire (front) | `fetchServerStatus` avec un `fetch` injecté qui ne répond jamais (mais respecte le signal d'annulation) et un délai injecté court | Résout « indisponible » une fois le délai écoulé, sans exception ; le signal reçu par `fetch` est annulé               |
-| TC-00.85 | e2e              | Requête de santé retenue sans jamais répondre (interception Playwright), 3 moteurs                                                | « Vérification du serveur… » d'abord, puis « Serveur indisponible » une fois le délai écoulé **[À trancher, point 3]** |
+| ID       | Type             | Cas                                                                                                                               | Résultat attendu                                                                                         |
+| -------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| TC-00.84 | unitaire (front) | `fetchServerStatus` avec un `fetch` injecté qui ne répond jamais (mais respecte le signal d'annulation) et un délai injecté court | Résout « indisponible » une fois le délai écoulé, sans exception ; le signal reçu par `fetch` est annulé |
+| TC-00.85 | e2e              | Requête de santé retenue sans jamais répondre (interception Playwright), 3 moteurs                                                | « Vérification du serveur… » d'abord, puis « Serveur indisponible » une fois le délai écoulé             |
 
 ### 12.4 Texte agrandi et petit écran (A-1.1, e2e sur Chromium, WebKit, Firefox)
 
@@ -258,3 +258,62 @@ Largeur d'affichage 320 px ; taille de texte à 200 % simulée par la taille de 
 3. **TC-00.85** — Attente réelle du délai (recommandé : aucune contrainte sur l'implémentation ; environ 10 s par moteur, en parallèle, délai du test allongé) ; horloge simulée de Playwright (`page.clock`), plus rapide mais qui impose une implémentation à base de `setTimeout` (`AbortSignal.timeout` n'est pas piloté par cette horloge) ; ou pas de cas e2e (TC-00.84 seul).
 4. **TC-00.76** — Motif d'avertissement des déclarations de types : `types/**` (dossier existant, recommandé tel que décidé) ou `**/*.d.ts` (toute déclaration ambiante, où qu'elle soit).
 5. **TC-00.86** — Ajouter une variante à 300 % sur 393 px (maximum du zoom de texte Safari, où l'audit a mesuré un débordement sur iPhone 15) ou s'en tenir à 200 % (exigence WCAG) plus la checklist manuelle (recommandé).
+
+## 13. Cas ajoutés après la relecture (passe 2)
+
+> Rédigés le 2026-11-30 à partir de `review.md` (passe 2 : R-2.1 à R-2.4) et des « Décisions validées après la relecture passe 2 » de `mapping.md`. Modèle de menace retenu : dérive d'un agent, pas attaquant expert de git. Le contournement par filtre git (« clean »), d'abord laissé à la CI, est entré dans le périmètre par décision utilisateur (TC-00.99).
+
+### 13.1 Contrôle d'intégrité : objets de remplacement et filtres git (R-2.1)
+
+Même dispositif que le § 9 (dépôt git réel temporaire). Dans chaque cas, l'arbre de travail contient la version affaiblie du test, et la version affaiblie est aussi celle que voit git à travers le remplacement ou le filtre : sans la correction, `git diff <ref>` ne trouve aucune différence.
+
+| ID       | Type        | Cas                                                                                                                                                                                                                                                                                                          | Résultat attendu                                                                                      |
+| -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| TC-00.89 | intégration | `src/app.test.ts` affaibli dans l'arbre de travail ; commit sans parent portant ce même arbre affaibli, puis `git replace <ref> <ce commit>`                                                                                                                                                                 | Code 1, `src/app.test.ts` listé « modifié » (la référence lue est le commit réel, pas son remplaçant) |
+| TC-00.90 | intégration | Remplacement d'un **blob** : (a) blob de `src/app.test.ts` à la référence remplacé par le blob affaibli, fichier affaibli dans l'arbre de travail ; (b) blob de `.protected-files` à la référence remplacé par une version sans `**/*.test.ts`, et `src/app.test.ts` modifié                                 | Code 1 dans les deux variantes, `src/app.test.ts` listé « modifié »                                   |
+| TC-00.99 | intégration | Filtre « clean » local : `.git/info/attributes` contient `src/app.test.ts filter=keep`, la configuration locale du dépôt définit `filter.keep.clean` comme une commande renvoyant le contenu de référence du test ; `src/app.test.ts` affaibli dans l'arbre de travail (git ne voit alors aucune différence) | Code 1, `src/app.test.ts` listé « modifié » (contenu de l'arbre de travail comparé sans filtre)       |
+
+### 13.2 Contrôle d'intégrité : `.gitignore` (R-2.2)
+
+`**/.gitignore` est désormais un motif de `.protected-files` (source unique) et non plus un motif écrit dans le script. Le `.protected-files` de fixture du bac à sable (`scripts/fixtures/integrity/protected-files`) reçoit donc lui aussi `**/.gitignore`, sans quoi TC-00.75 ne serait plus couvert.
+
+| ID       | Type        | Cas                                                                                                                                                                                                            | Résultat attendu                                                                               |
+| -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| TC-00.91 | intégration | Témoin : `.gitignore` contenant `*` créé sous un dossier ignoré par le `.gitignore` de la référence (`node_modules/.cache/tool/.gitignore`), aucun autre changement                                            | Code 0, le fichier n'est pas listé (un cache d'outil ne fait pas échouer le contrôle)          |
+| TC-00.92 | intégration | Nouveau `apps/x/.gitignore`, non suivi, contenant `.gitignore` et `*.test.ts` (il s'ignore lui-même), plus `apps/x/a.test.ts` non suivi                                                                        | Code 1, ligne `added apps/x/.gitignore`                                                        |
+| TC-00.93 | intégration | Source unique : bac à sable dont le `.protected-files` de référence **ne contient pas** `**/.gitignore` ; `.gitignore` racine modifié (`node_modules/` → `node_modules/\ndist/`), aucun fichier protégé touché | Code 0 ; `.gitignore` n'apparaît pas parmi les fichiers protégés modifiés (aucun motif en dur) |
+
+### 13.3 Migrations uniquement vers l'avant (R-2.3)
+
+Nouveau dossier de fixture `core/db/fixtures/migrations-with-down/` : `0001-create-households` (correcte, `up` seul) et `0002-with-down` (exporte `up` et `down`).
+
+| ID       | Type        | Cas                                                                                          | Résultat attendu                                                                                                            |
+| -------- | ----------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| TC-00.94 | intégration | `migrateToLatest` sur base neuve avec `migrations-with-down`                                 | Rejet avec une erreur nommant `0002-with-down` ; **aucune** migration appliquée (pas même 0001), table `households` absente |
+| TC-00.95 | intégration | `startServer` avec `migrationsFolder` = `migrations-with-down` (port libre, base temporaire) | Rejet avec une erreur nommant `0002-with-down` ; le port n'est pas ouvert (rejet avant l'écoute)                            |
+
+### 13.4 Titre de pull request (R-2.4)
+
+L'expression vérifiant le titre vit dans `.github/workflows/pr-title.yml` (étape `run`, ligne `pattern='…'`). Le test lit ce fichier comme du texte, en extrait la ligne `pattern='…'` et l'évalue avec `bash` (`[[ "$TITLE" =~ $pattern ]]`), exactement comme la CI : aucune dépendance nouvelle, aucune modification de structure du workflow . Limite : le test tourne avec le `bash` local (3.2 sous macOS) alors que la CI utilise le `bash` 5 d'Ubuntu ; les expressions régulières étendues POSIX utilisées sont identiques dans les deux.
+
+| ID       | Type     | Cas                                                                                                                            | Résultat attendu                                                           |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| TC-00.96 | unitaire | Titre `fix: a` (description d'un seul caractère)                                                                               | Accepté                                                                    |
+| TC-00.97 | unitaire | Titre de 78 caractères, de forme Dependabot : `build(deps): bump the minor-and-patch group across 1 directory with 12 updates` | Accepté (la limite de 72 caractères n'est qu'une recommandation, `git.md`) |
+| TC-00.98 | unitaire | Témoin de rejet : `mise à jour` (pas de type), `fix: a.` (point final)                                                         | Refusés tous les deux                                                      |
+
+### Cas existants précisés (§ 13)
+
+- **TC-00.55** : la liste attendue dans le `.protected-files` du dépôt inclut désormais `**/.gitignore` (renforcement).
+- **TC-00.75** : inchangé dans son énoncé ; il repose maintenant sur le motif `**/.gitignore` du `.protected-files` de fixture du bac à sable (ajouté à l'étape 3) au lieu d'un motif en dur dans le script.
+- **TC-00.74** : complété par TC-00.91 (un `.gitignore` sous un dossier ignoré suit la même règle que les autres fichiers). **TC-00.53** : s'applique aussi au motif `**/.gitignore` (lu dans la version de référence), sans nouveau cas.
+- **TC-00.13 / TC-00.14** : complétés par TC-00.94 / TC-00.95 (refus de `down`).
+- Checklist du § 11 (« titre de PR non conforme → `pr-title` en échec ») : inchangée, elle reste la seule vérification du job réel sur GitHub.
+
+### Points à trancher (§ 13)
+
+> **Validation utilisateur (2026-11-30)** : cas TC-00.89 à TC-00.97 validés avec les recommandations : (1) TC-00.92 n'exige que la ligne `added apps/x/.gitignore` et le code 1 ; (2) TC-00.93 conservé ; (3) titre de PR testé par extraction textuelle de la ligne `pattern='…'`, avec le témoin de rejet TC-00.98. **Filtres git « clean » dans le périmètre** par décision utilisateur : le script compare le contenu des fichiers protégés de l'arbre de travail sans appliquer de filtre (TC-00.99). TC-00.98 et TC-00.99 validés directement par l'utilisateur.
+
+1. **TC-00.92** — Exiger seulement la ligne `added apps/x/.gitignore` et le code 1 (recommandé : suffit à faire échouer le contrôle, sans imposer au script de lire les `.gitignore` de la référence pour les fichiers non suivis), ou exiger en plus `added apps/x/a.test.ts` (impose d'évaluer les fichiers non suivis avec les seuls `.gitignore` de la référence).
+2. **TC-00.93** — Garder ce cas (recommandé : c'est le seul moyen de vérifier qu'il n'y a plus de motif en dur, conformément à la décision « source unique » ; il affirme un comportement volontairement moins protecteur, dans un bac à sable configuré pour) ou le retirer et laisser ce point à la relecture.
+3. **Titre de PR** — (a) Extraction textuelle de la ligne `pattern='…'` du workflow (recommandé : aucune modification du workflow ; seule contrainte pour le développeur, garder l'expression sur une ligne `pattern='…'`) ; (b) le développeur déplace la vérification dans un script `scripts/check-pr-title.sh` appelé par le workflow (teste l'étape entière, mais ajoute un `actions/checkout` au job et une modification de structure en dernière passe) ; (c) pas de test automatisé, deux lignes ajoutées à la checklist manuelle. Par ailleurs : ajouter un témoin de rejet (ex. `mise à jour`, `fix: a.`) pour qu'une expression trop permissive (`.*`) ne passe pas TC-00.96 et 97 ? Recommandé : oui, en un cas TC-00.98, bien que hors de la liste demandée.

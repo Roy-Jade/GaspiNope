@@ -16,7 +16,7 @@ wrapped at 72 characters.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
-- En anglais, à l'impératif (« add », pas « added »), titre ≤ 72 caractères, sans point final.
+- En anglais, à l'impératif (« add », pas « added »), titre ≤ 72 caractères recommandé (non vérifié par la CI : les titres de Dependabot sont plus longs), sans point final.
 - **Types** : `feat` (fonctionnalité), `fix` (correction), `test`, `refactor` (sans changement de comportement), `docs`, `chore` (maintenance), `build` (build, dépendances), `ci`, `perf`.
 - **Scope** : zone (`server`, `web`, `shared`) ou fonctionnalité (`auth`, `items`, `locations`…). Optionnel.
 - Changement cassant : `!` après le type (`feat(api)!: …`) et ligne `BREAKING CHANGE:` dans le corps.

@@ -20,6 +20,11 @@ const PROTECTED_FILES_FIXTURE = fileURLToPath(
   new URL("../fixtures/integrity/protected-files", import.meta.url),
 );
 
+/** Content of the sandbox's `.protected-files` fixture. */
+export function readProtectedFilesFixture(): Promise<string> {
+  return readFile(PROTECTED_FILES_FIXTURE, "utf8");
+}
+
 /** Files present in every sandbox at the reference commit. */
 export const BASE_FILES: Readonly<Record<string, string>> = {
   "src/app.ts": "export const app = 1;\n",
@@ -71,11 +76,22 @@ export interface GitSandbox {
   cleanup: () => Promise<void>;
 }
 
+export interface GitSandboxOptions {
+  /**
+   * Content of `.protected-files` at the reference commit. Defaults to the
+   * `.protected-files` fixture.
+   */
+  protectedFiles?: string;
+}
+
 /**
  * Creates a real temporary git repository holding BASE_FILES and the
- * `.protected-files` fixture, committed as the reference.
+ * `.protected-files` fixture (or `options.protectedFiles`), committed as
+ * the reference.
  */
-export async function createGitSandbox(): Promise<GitSandbox> {
+export async function createGitSandbox(
+  options: GitSandboxOptions = {},
+): Promise<GitSandbox> {
   const dir = await mkdtemp(join(tmpdir(), "gaspinope-integrity-"));
 
   const git = (...args: string[]): string =>
@@ -99,7 +115,7 @@ export async function createGitSandbox(): Promise<GitSandbox> {
   git("init", "--quiet", "--initial-branch=main");
   await write(
     ".protected-files",
-    await readFile(PROTECTED_FILES_FIXTURE, "utf8"),
+    options.protectedFiles ?? (await readProtectedFilesFixture()),
   );
   for (const [path, content] of Object.entries(BASE_FILES)) {
     await write(path, content);

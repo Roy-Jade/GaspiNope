@@ -33,6 +33,21 @@
 > - **Migrations uniquement vers l'avant** : pas de fonction `down`.
 > - A-1.1 : le titre « GaspiNope » peut se couper entre « Gaspi » et « Nope » (`<wbr>`), avec en filet de sécurité global une coupure automatique des mots trop longs.
 > - Déroulé : nouveaux cas de test (`test-writer`, validation utilisateur), nouveaux tests et **nouvelle référence d'intégrité**, puis passe de correction n° 1 (`developer`), qui inclut la CI et Dependabot (décisions 40 à 44).
+>
+> **Décisions validées après la passe de correction n° 1 (2026-11-30)** :
+>
+> - Toute modification d'un `.gitignore` (racine ou imbriqué ; modifié, ajouté, supprimé) fait **échouer** le contrôle d'intégrité (TC-00.75).
+> - Le message des erreurs client reste dans les logs (niveau avertissement, sans pile) ; la 400 pour un JSON mal formé sur une route inexistante est acceptée.
+>
+> **Décisions validées après la relecture passe 2 (2026-11-30)** — voir `review.md` et `a11y-audit.md` :
+>
+> - **Modèle de menace** : le contrôle d'intégrité vise la dérive d'un agent, pas un attaquant expert de git. La CI, qui exécute les tests commités sur un clone neuf, constitue la seconde ligne de défense. On arrête d'empiler les protections ; ce choix sera consigné dans un ADR à la clôture.
+> - R-2.1 : le script désactive les remplacements d'objets git (`GIT_NO_REPLACE_OBJECTS=1`) **et** compare le contenu des fichiers protégés de l'arbre de travail sans appliquer de filtre git (`git hash-object --no-filters`), ce qui ferme aussi le contournement par filtre « clean » (précision utilisateur du 2026-11-30).
+> - R-2.2 : `**/.gitignore` ajouté à `.protected-files` (source unique, plus de motif en dur dans le script) ; un `.gitignore` situé dans un dossier ignoré par le dépôt (ex. `node_modules/`) n'est pas signalé ; un nouveau `.gitignore` qui s'ignore lui-même l'est. Avec tests.
+> - R-2.3 : test du refus d'une migration exportant `down`.
+> - R-2.4 : la limite de 72 caractères du titre de PR devient une recommandation non vérifiée (titres Dependabot plus longs) ; `git.md` mis à jour ; les titres courts valides (`fix: a`) sont acceptés.
+> - R-2.5 : commentaire de `concurrency` corrigé. R-2.6 : à la clôture (`documentarian`). A-2.1 : premier bloc d'interface.
+> - Passe de correction n° 3 : **dernière passe** ; tout point restant ensuite est soumis à l'utilisateur.
 
 ## Objectif
 

@@ -11,6 +11,7 @@ function fixtureFolder(name: string): string {
 const ORDERED = fixtureFolder("migrations-ordered");
 const EXTENDED = fixtureFolder("migrations-extended");
 const BROKEN = fixtureFolder("migrations-broken");
+const WITH_DOWN = fixtureFolder("migrations-with-down");
 
 async function appliedMigrations(db: Kysely<Database>): Promise<string[]> {
   const result = await sql<{
@@ -103,6 +104,23 @@ describe("migrateToLatest", () => {
     expect(await tableNames(db)).not.toContain("broken_side_effect");
     const probe = await sql<{ one: number }>`SELECT 1 AS one`.execute(db);
     expect(probe.rows).toEqual([{ one: 1 }]);
+  });
+
+  // TC-00.94
+  it("refuses a migration exporting down, naming it", async () => {
+    await expect(migrateToLatest(db, WITH_DOWN)).rejects.toThrow(
+      /0002-with-down/,
+    );
+  });
+
+  // TC-00.94
+  it("applies no migration at all when one exports down", async () => {
+    await migrateToLatest(db, WITH_DOWN).catch(() => undefined);
+
+    const tables = await tableNames(db);
+    expect(tables).not.toContain("households");
+    expect(tables).not.toContain("with_down");
+    expect(await appliedMigrations(db)).toEqual([]);
   });
 
   // TC-00.15
