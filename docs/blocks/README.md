@@ -12,8 +12,8 @@ Une fois le bloc fermé, ces fichiers sont des archives : on ne les modifie plus
 
 ## Feuille de route V1
 
-À définir (découpage en blocs à venir).
+| N°  | Bloc                                       | Statut                                         |
+| --- | ------------------------------------------ | ---------------------------------------------- |
+| 00  | [Socle technique](00-foundation/status.md) | Terminé (2026-11-30), pull request à fusionner |
 
-| N°  | Bloc | Statut |
-| --- | ---- | ------ |
-| —   | —    | —      |
+Suite de la V1 ([périmètre](../product/vision.md)) : **à découper en blocs**, après la fusion du bloc 00.

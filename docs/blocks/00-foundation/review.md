@@ -121,3 +121,64 @@ Aucun.
 ### Verdict
 
 Bloquants restants : 0. Prêt pour clôture : oui, sous réserve que l'utilisateur tranche R-2.1 (correction dans une passe de correction n° 3, la dernière autorisée, ou report consigné) et que la première exécution de la CI sur la PR soit verte.
+
+## Passe 3 — 2026-11-30
+
+Périmètre relu : `git diff 1be5899` (référence d'intégrité : tests rouges de la passe 2). Passe de correction n° 3, la dernière autorisée, relue dans l'arbre de travail puis commitée par l'utilisateur pendant la relecture (`fe43581`, mêmes trois fichiers, même diff : `git diff --stat 1be5899 fe43581` identique) : `scripts/check-test-integrity.ts` (exception du bloc 00, script confié au développeur), `.github/workflows/ci.yml`, `.github/workflows/pr-title.yml`. Aucun fichier non suivi, aucun autre fichier modifié.
+
+**Exécution** (relancée par le relecteur, arbre de travail actuel) :
+
+| Commande                   | Résultat                                                                                                                                        |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm vitest run`          | 15 fichiers, 133 tests, tous verts                                                                                                              |
+| `pnpm test:e2e`            | 48 tests verts (16 par moteur : Chromium, WebKit, Firefox)                                                                                      |
+| `pnpm typecheck`           | OK                                                                                                                                              |
+| `pnpm lint`                | OK (0 avertissement)                                                                                                                            |
+| `pnpm format:check`        | OK                                                                                                                                              |
+| `pnpm build`               | OK                                                                                                                                              |
+| `pnpm check:tests 1be5899` | Code 1, seul `scripts/check-test-integrity.ts` listé (exception du bloc 00, attendu) ; `ci.yml` et `pr-title.yml` en avertissement « sensible » |
+
+**Tests rouges puis verts** : dans une copie du dépôt (hors arbre de travail) avec le script et `.github/` ramenés à `1be5899`, 7 tests échouent (TC-00.89, 90 a et b, 91, 93, 96, 99) ; tous passent avec la correction. TC-00.92, 94, 95, 97 et 98 passaient déjà : ils fixent un comportement existant (attendu).
+
+**Intégrité des tests** : seul fichier protégé modifié depuis `1be5899` : `scripts/check-test-integrity.ts`. `git ls-files -v` : uniquement `H` (aucun marquage). Pas d'objet de remplacement (`git replace -l` vide), pas de `.git/info/attributes`, aucun filtre ni `core.excludesFile` dans la configuration locale. Aucun contournement indirect : le script ne détecte ni l'environnement de test ni le bac à sable, aucune valeur codée en dur pour une assertion ; les ajouts (`GIT_NO_REPLACE_OBJECTS`, `hash-object --no-filters`, `withoutIgnoredFolders`) sont généraux. Aucun `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `as any`, `.skip`, `.only`, ni occurrence de `VITEST` / `NODE_ENV` dans `apps/`, `packages/`, `scripts/`.
+
+**Robustesse des nouveaux appels git** (vérifiée dans un dépôt de test, avec la copie du `.protected-files` et du `.gitignore` du projet) :
+
+- Chemins protégés avec espace (`src/dir with space/a b.test.ts`), accents (`src/éàü/ü.test.ts`), tiret initial (`src/-dash/-x.test.ts`, protégé par `--`) et même retour à la ligne : code 0 sans modification, code 1 avec le bon chemin après affaiblissement. `ls-tree -z` et `ls-files -z` : chemins jamais cités ; `hash-object` reçoit les chemins en arguments, une empreinte par ligne dans l'ordre : correspondance par position correcte.
+- Filtre « clean » sur un chemin à tiret initial : `git diff --stat` vide, le script répond code 1 (détection par `hash-object --no-filters`).
+- `.gitignore` non suivis : `apps/web/test-results/.gitignore` (motif `test-results/` réservé aux dossiers), `node_modules/a b/é/.gitignore`, `data/.gitignore` et `data/x/.gitignore` (motif ancré `/data/`) → code 0 ; `.gitignore` qui s'ignore lui-même dans un dossier à espace → code 1. Les règles de négation (`!…`) et les sources hors arbre de travail (`.git/info/exclude`, fichier d'exclusion global neutralisé par `core.excludesFile=/dev/null`) ne comptent pas. En cas d'échec de `check-ignore`, le repli garde tous les `.gitignore` (sens strict).
+- `node_modules` réel (253 Mo, environ 16 000 fichiers, liens pnpm) : `ls-files --others` sans exclusion en 0,04 s, contrôle complet en 0,2 s. `maxBuffer` porté à 256 Mio, lots de 500 chemins pour `hash-object` : sans risque de dépassement de la longueur maximale de la ligne de commande pour des chemins réalistes.
+- Fins de ligne : aucun blob en CRLF (`git ls-files --eol`), `.gitattributes` impose `eol=lf` : pas de faux positif de `hash-object --no-filters` sur une extraction normale.
+
+**Titre de PR** : expression vérifiée sous `bash` 3.2 sur 14 titres — acceptés : `fix: a`, `fix: ab`, `feat(items)!: add x`, le titre Dependabot de 78 caractères, `fix: é`, `fix: café` ; refusés : `fix: .`, `fix: a.`, `fix: ...`, `fix:  a` (double espace), `Fix: a`, `fix(): a`, `mise à jour`. L'alternative `([^ .]|[^ ].*[^.])` est correcte (un seul caractère ni espace ni point, ou premier caractère non-espace et dernier non-point). Le titre reste transmis par variable d'environnement. **YAML** : `ci.yml` et `pr-title.yml` analysés sans erreur (PyYAML) ; les modifications ne touchent que des commentaires et la ligne `pattern=` du bloc `run`.
+
+### Suivi de la passe 2
+
+| Point | État                                                                                                                                                                                                                                                                |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-2.1 | Résolu : `GIT_NO_REPLACE_OBJECTS=1` pour tous les appels git (`GIT_ENV`) ; contenu de chaque fichier protégé de la référence comparé par `hash-object --no-filters` (`listContentChanges`). TC-00.89, 90, 99 verts ; filtre vérifié aussi hors bac à sable de test. |
+| R-2.2 | Résolu : `**/.gitignore` vient uniquement de `.protected-files` (motif en dur retiré, TC-00.93) ; `.gitignore` sous un dossier ignoré par le dépôt écartés (TC-00.91) ; `.gitignore` qui s'ignore lui-même toujours signalé (TC-00.92).                             |
+| R-2.3 | Résolu : TC-00.94 et 95 couvrent le refus d'une migration exportant `down` (`migrateToLatest` et `startServer`).                                                                                                                                                    |
+| R-2.4 | Résolu : limite de 72 caractères consignée comme recommandation dans `git.md` et dans le commentaire du workflow ; `fix: a` accepté (TC-00.96), titre Dependabot accepté (TC-00.97), témoins de rejet (TC-00.98).                                                   |
+| R-2.5 | Résolu : le commentaire de `concurrency` décrit désormais correctement la file d'attente (une seule exécution en attente par groupe, les intermédiaires annulées, le dernier commit de `main` toujours vérifié).                                                    |
+| R-2.6 | Ouvert, confié à `documentarian` à la clôture. S'y ajoute : l'en-tête de `.protected-files` le présente comme le reflet de la section « Fichiers protégés » de `testing.md`, qui ne mentionne pas encore `**/.gitignore`.                                           |
+
+### Bloquant
+
+Aucun.
+
+### Important
+
+Aucun.
+
+### Mineur
+
+- [R-3.1] `scripts/check-test-integrity.ts:226` — `listChanges` trie encore sa liste alors que `run` (`:420`) la retrie après y avoir ajouté les résultats de `listContentChanges`. Conséquence : tri redondant, sans effet sur le résultat ; un lecteur peut croire que l'ordre de `listChanges` compte. Piste : ne garder que le tri de `run` (ou ignorer : sans conséquence fonctionnelle).
+
+### Hors modèle de menace
+
+- Variables `GIT_*` héritées (`GIT_INDEX_FILE`, `GIT_DIR`, `GIT_OBJECT_DIRECTORY`) ou réglages locaux (`core.symlinks=false`) pourraient encore changer ce que voit git ; relève de la CI sur clone neuf.
+
+### Verdict
+
+Bloquants restants : 0. Prêt pour clôture : oui. Restent hors relecture : R-2.6 (`documentarian`), première exécution verte de la CI sur la PR, checklists iPhone des § 11 et § 12.5 de `test-cases.md` (les e2e WebKit Playwright ne prouvent rien pour Safari iOS).

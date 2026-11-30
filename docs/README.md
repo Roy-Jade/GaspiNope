@@ -7,6 +7,9 @@ Lire uniquement les documents utiles à la tâche en cours.
 | Comprendre le but, le périmètre V1 et ce qui est exclu | [product/vision.md](product/vision.md)                     |
 | Vocabulaire métier (produit, exemplaire, emplacement…) | [product/glossary.md](product/glossary.md)                 |
 | Stack, modèle de données, déploiement                  | [architecture/overview.md](architecture/overview.md)       |
+| Démarrage, configuration (variables), routes d'API     | [architecture/server.md](architecture/server.md)           |
+| CI, Dependabot, protection de `main`                   | [architecture/ci.md](architecture/ci.md)                   |
+| Fichiers protégés, contrôle d'intégrité des tests      | [conventions/testing.md](conventions/testing.md)           |
 | Savoir pourquoi un choix a été fait                    | [decisions/README.md](decisions/README.md) (index des ADR) |
 | Façon de travailler (blocs, TDD, agents, garde-fous)   | [conventions/workflow.md](conventions/workflow.md)         |
 | Définition d'un agent                                  | [`.claude/agents/`](../.claude/agents/)                    |
@@ -18,10 +21,10 @@ Lire uniquement les documents utiles à la tâche en cours.
 ```
 docs/
   product/        vision, périmètre, glossaire
-  architecture/   vue technique d'ensemble
+  architecture/   vue d'ensemble, serveur (état réel), CI
   decisions/      une décision par fichier (ADR), numérotées, jamais réécrites
   conventions/    workflow, code, tests, commits
-  blocks/         un dossier par bloc : cartographie, cas de test validés, statut
+  blocks/         un dossier par bloc : cartographie, cas de test, relecture, statut
 ```
 
 ## Règles de maintenance

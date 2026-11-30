@@ -1,6 +1,6 @@
 # Architecture — vue d'ensemble
 
-> État cible validé. Les détails (schéma exact, routes d'API) sont fixés bloc par bloc.
+> Vue cible validée, complétée bloc par bloc. État réel du serveur, des routes et de la configuration : [server.md](server.md) ; CI : [ci.md](ci.md).
 
 ## Schéma général
 
@@ -12,22 +12,28 @@
                                                                 └──> service push Apple/Google (sortant)
 ```
 
-## Stack (ADR-0001, ADR-0002, ADR-0003)
+## Stack (ADR-0001, ADR-0002, ADR-0003, ADR-0013)
 
-| Couche              | Choix                                                                                           |
-| ------------------- | ----------------------------------------------------------------------------------------------- |
-| Langage             | TypeScript partout                                                                              |
-| Organisation        | Monorepo pnpm workspaces : `apps/web`, `apps/server`, `packages/shared`                         |
-| Front               | React + Vite + `vite-plugin-pwa`                                                                |
-| Back                | Node LTS + Fastify                                                                              |
-| Base de données     | SQLite (`better-sqlite3`, mode WAL), ORM léger type Drizzle, migrations versionnées             |
-| Validation partagée | Zod, schémas dans `packages/shared`, utilisés par le front et le back                           |
-| Scan code-barres    | Librairie WASM (type `zxing-wasm`) — pas d'API `BarcodeDetector` (absente de Safari et Firefox) |
-| Tests               | Vitest (unitaire, intégration), Playwright (e2e sur Chromium, WebKit, Firefox)                  |
+| Couche              | Choix                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Langage             | TypeScript 6.0 partout ; serveur exécuté nativement par Node (sans build)                                                 |
+| Organisation        | Monorepo pnpm 12 (workspaces, catalogue) : `apps/web`, `apps/server`, `packages/shared` (consommé en source)              |
+| Front               | React 19 + Vite 8, CSS natif. **À venir** : routeur, CSS Modules (premier bloc d'interface), PWA `vite-plugin-pwa` (type) |
+| Back                | Node 26 LTS + Fastify 5 (`@fastify/static` pour le front), logs pino                                                      |
+| Base de données     | SQLite (`better-sqlite3` 13, mode WAL) + Kysely 0.29 (`CamelCasePlugin`), migrations TypeScript appliquées au démarrage   |
+| Validation partagée | Zod 4, schémas dans `packages/shared`, adaptateur Fastify maison                                                          |
+| Erreurs             | Problem Details (RFC 9457), codes dans `packages/shared` (ADR-0015)                                                       |
+| Scan code-barres    | Librairie WASM (type `zxing-wasm`) — pas d'API `BarcodeDetector` (absente de Safari et Firefox)                           |
+| Tests               | Vitest 5 (unitaire, intégration), Playwright (e2e sur Chromium, WebKit, Firefox) + axe-core                               |
+| Qualité             | ESLint 10 (typescript-eslint strict typé, jsx-a11y, react-hooks), Prettier ; CI GitHub Actions, Dependabot                |
 
 > Les noms de librairies marqués « type » sont des pistes ; le choix définitif se fait dans le bloc concerné.
 
-## Modèle de données (esquisse)
+## Modèle de données
+
+**État actuel (bloc 00)** : aucune table métier, aucune migration réelle (`apps/server/src/core/db/migrations/` vide). Seules existent les tables techniques de Kysely, `kysely_migration` et `kysely_migration_lock`, créées au premier démarrage.
+
+**Esquisse cible** (précisée par chaque bloc) :
 
 - `users` — comptes, rôle (`admin` | `member`), hash de mot de passe (argon2).
 - `invitations` — code à usage unique, créateur, expiration, utilisation.
@@ -38,8 +44,8 @@
 
 ## Déploiement (ADR-0004, ADR-0005)
 
-- Image Docker multi-architecture (arm64 + amd64), un seul conteneur servant l'API et les fichiers statiques de la PWA.
-- La base SQLite est un fichier dans un volume : sauvegarde par simple copie.
+- Image Docker multi-architecture (arm64 + amd64), un seul conteneur servant l'API et les fichiers statiques de la PWA — **pas encore construite** (bloc « Livraison ») ; le serveur sait déjà servir le build du front (même origine).
+- La base SQLite est un fichier dans un volume. **Pas de copie du fichier pendant que le serveur tourne** : sauvegarde à chaud de SQLite (`VACUUM INTO` ou API de backup), voir [data.md](../conventions/data.md#sauvegarde) — commande à fournir (bloc « Livraison » ou dédié).
 - L'application parle HTTP ; **l'HTTPS est assuré par la couche de déploiement**, interchangeable :
   - Tailscale (`*.ts.net`, certificat automatique) — choix initial ;
   - CA locale (mkcert / Caddy) ;
