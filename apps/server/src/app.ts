@@ -4,7 +4,10 @@ import Fastify, {
 } from "fastify";
 import type { Kysely } from "kysely";
 import type { Database } from "./core/db/database.ts";
-import { registerErrorHandler } from "./core/errors/error-handler.ts";
+import {
+  frameworkErrors,
+  registerErrorHandler,
+} from "./core/errors/error-handler.ts";
 import { registerWebApp } from "./core/http/web-app.ts";
 import {
   serializerCompiler,
@@ -28,7 +31,7 @@ export interface AppOptions {
  * `startServer()` listens. Routes can still be added to the returned instance.
  */
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: options.logger });
+  const app = Fastify({ logger: options.logger, frameworkErrors });
 
   // Set on the root instance before any route so that every route,
   // including those of plugins, uses Zod and Problem Details.

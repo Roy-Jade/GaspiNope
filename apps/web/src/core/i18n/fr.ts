@@ -3,7 +3,8 @@
  * can be added later without touching the components.
  */
 export const fr = {
-  appName: "GaspiNope",
+  /** "GaspiNope", split where the title may wrap on narrow screens. */
+  appNameParts: ["Gaspi", "Nope"],
   serverStatus: {
     checking: "Vérification du serveur…",
     available: "Serveur disponible",

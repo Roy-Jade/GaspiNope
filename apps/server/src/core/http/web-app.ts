@@ -15,9 +15,19 @@ async function isDirectory(folder: string): Promise<boolean> {
   }
 }
 
+/**
+ * Decoded path, as the router sees it: `/%61pi/v1/nope` is an API path.
+ * Malformed encodings never get here (rejected before routing).
+ */
 function pathnameOf(request: FastifyRequest): string {
   const queryStart = request.url.indexOf("?");
-  return queryStart === -1 ? request.url : request.url.slice(0, queryStart);
+  const raw =
+    queryStart === -1 ? request.url : request.url.slice(0, queryStart);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
 function isApiPath(pathname: string): boolean {

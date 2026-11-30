@@ -237,7 +237,7 @@ importers:
   apps/server:
     dependencies:
       '@fastify/static':
-        specifier: 11.0.0
+        specifier: ^11.0.0
         version: 11.0.0
       '@gaspinope/shared':
         specifier: workspace:*

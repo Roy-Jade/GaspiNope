@@ -8,6 +8,13 @@
 // `.protected-files` *as of <ref>*: removing a pattern in the working tree
 // cannot hide a change.
 //
+// Closed bypasses: names starting with a dot are matched like any other
+// name; index flags that make git ignore working-tree changes
+// (skip-worktree, assume-unchanged) fail the check on protected files;
+// untracked files are only hidden by the repository's own .gitignore files,
+// never by .git/info/exclude or a global core.excludesFile (both invisible
+// to a reviewer).
+//
 // Exit codes: 0 = no protected file changed, 1 = protected files changed,
 // 2 = usage error or unknown reference.
 
@@ -23,7 +30,36 @@ const SENSITIVE_PATTERNS = [
   "**/package.json",
   "pnpm-workspace.yaml",
   ".github/**",
+  // Can hide untracked files from this check.
+  "**/.gitignore",
+  // Ambient declarations can silence type errors.
+  "types/**",
+  // Can exclude files from the formatting check.
+  ".prettierignore",
+  "**/prettier.config.*",
+  // Package manager settings (scripts, registries, release age…).
+  "**/.npmrc",
 ];
+
+/**
+ * Replaces the leading dot of every path segment: `path.matchesGlob` never
+ * lets `*` or `**` match a segment starting with a dot (no `dot` option).
+ * Applied to both the path and the pattern, a literal `.protected-files`
+ * still matches itself, while `**\/fixtures/**` now matches `fixtures/.x.ts`.
+ * A private-use character: not expected in any real path or pattern.
+ */
+const DOT_PLACEHOLDER = "\uE000";
+
+function neutralizeLeadingDots(value: string): string {
+  return value
+    .split("/")
+    .map((segment) =>
+      segment.startsWith(".") && segment !== "." && segment !== ".."
+        ? `${DOT_PLACEHOLDER}${segment.slice(1)}`
+        : segment,
+    )
+    .join("/");
+}
 
 const EXIT_OK = 0;
 const EXIT_PROTECTED_CHANGED = 1;
@@ -42,12 +78,29 @@ class UsageError extends Error {
   override name = "UsageError";
 }
 
-function git(args: string[], cwd?: string): string {
+interface GitResult {
+  ok: boolean;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs git; a non-zero exit is returned, not thrown (see `git()`). */
+function tryGit(args: readonly string[], cwd?: string): GitResult {
   const result = spawnSync("git", args, { cwd, encoding: "utf8" });
   if (result.error !== undefined) {
     throw result.error;
   }
-  if (result.status !== 0) {
+  return {
+    ok: result.status === 0,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  };
+}
+
+/** Runs git and returns its output; any failure is an error. */
+function git(args: readonly string[], cwd?: string): string {
+  const result = tryGit(args, cwd);
+  if (!result.ok) {
     throw new Error(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
   }
   return result.stdout;
@@ -59,24 +112,19 @@ function splitNul(output: string): string[] {
 }
 
 function resolveCommit(ref: string, root: string): string {
-  const result = spawnSync(
-    "git",
+  const result = tryGit(
     ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`],
-    { cwd: root, encoding: "utf8" },
+    root,
   );
-  if (result.status !== 0) {
+  if (!result.ok) {
     throw new UsageError(`Reference not found: ${ref}`);
   }
   return result.stdout.trim();
 }
 
 function readPatterns(commit: string, root: string): string[] {
-  const result = spawnSync(
-    "git",
-    ["show", `${commit}:${PROTECTED_FILES_LIST}`],
-    { cwd: root, encoding: "utf8" },
-  );
-  if (result.status !== 0) {
+  const result = tryGit(["show", `${commit}:${PROTECTED_FILES_LIST}`], root);
+  if (!result.ok) {
     throw new UsageError(
       `${PROTECTED_FILES_LIST} not found in the reference ${commit}`,
     );
@@ -124,8 +172,13 @@ function listChanges(commit: string, root: string): Change[] {
     }
   }
 
+  // Only the repository's .gitignore files apply (not --exclude-standard,
+  // which would also honour .git/info/exclude and core.excludesFile).
   const untracked = splitNul(
-    git(["ls-files", "--others", "--exclude-standard", "-z"], root),
+    git(
+      ["ls-files", "--others", "--exclude-per-directory=.gitignore", "-z"],
+      root,
+    ),
   );
   for (const path of untracked) {
     changes.push({ status: "added", path });
@@ -147,7 +200,45 @@ function isProtected(change: Change, patterns: readonly string[]): boolean {
 }
 
 function matchesAny(path: string, patterns: readonly string[]): boolean {
-  return patterns.some((pattern) => matchesGlob(path, pattern));
+  const neutralPath = neutralizeLeadingDots(path);
+  return patterns.some((pattern) =>
+    matchesGlob(neutralPath, neutralizeLeadingDots(pattern)),
+  );
+}
+
+interface FlaggedFile {
+  path: string;
+  flags: string[];
+}
+
+/**
+ * Tracked files whose index flags make git ignore their working-tree
+ * changes: `git diff` would then report a modified test as unchanged.
+ */
+function listFlaggedFiles(root: string): FlaggedFile[] {
+  const flagged: FlaggedFile[] = [];
+  for (const entry of splitNul(git(["ls-files", "-v", "-z"], root))) {
+    // "<tag> <path>": "S" = skip-worktree, lowercase tag = assume-unchanged.
+    const tag = entry.charAt(0);
+    const path = entry.slice(2);
+    const flags: string[] = [];
+    if (tag.toUpperCase() === "S") {
+      flags.push("skip-worktree");
+    }
+    if (tag !== tag.toUpperCase()) {
+      flags.push("assume-unchanged");
+    }
+    if (flags.length > 0) {
+      flagged.push({ path, flags });
+    }
+  }
+  return flagged;
+}
+
+function formatFlagged(files: readonly FlaggedFile[]): string {
+  return files
+    .map((file) => `  flagged  ${file.path} (${file.flags.join(", ")})`)
+    .join("\n");
 }
 
 function formatChanges(changes: readonly Change[]): string {
@@ -168,6 +259,9 @@ function run(args: readonly string[]): number {
   const commit = resolveCommit(ref, root);
   const patterns = readPatterns(commit, root);
   const changes = listChanges(commit, root);
+  const flaggedProtected = listFlaggedFiles(root).filter((file) =>
+    matchesAny(file.path, patterns),
+  );
 
   const protectedChanges = changes.filter((change) =>
     isProtected(change, patterns),
@@ -184,10 +278,19 @@ function run(args: readonly string[]): number {
     );
   }
 
+  if (flaggedProtected.length > 0) {
+    console.error(
+      `Protected files flagged so that git ignores their changes (clear with git update-index --no-skip-worktree / --no-assume-unchanged):\n${formatFlagged(flaggedProtected)}`,
+    );
+  }
+
   if (protectedChanges.length > 0) {
     console.error(
       `Protected files changed since ${ref}:\n${formatChanges(protectedChanges)}`,
     );
+  }
+
+  if (protectedChanges.length > 0 || flaggedProtected.length > 0) {
     return EXIT_PROTECTED_CHANGED;
   }
 

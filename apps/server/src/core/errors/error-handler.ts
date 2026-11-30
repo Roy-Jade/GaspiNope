@@ -1,34 +1,42 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type {
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+  FastifyServerOptions,
+} from "fastify";
 import { RequestValidationError } from "../http/zod-type-provider.ts";
 import { AppError, createProblem, sendProblem } from "./problem.ts";
 
-interface FrameworkClientError {
+interface ClientError {
   statusCode: number;
-  code: string;
+  code: string | undefined;
   message: string;
 }
 
 /**
- * Client errors raised by Fastify itself or its official plugins (malformed
- * JSON, unsupported media type, body too large…): their messages are written
- * for clients and never carry internal data.
+ * Any error carrying a 4xx status is the client's fault: Fastify's own
+ * errors (malformed JSON, body too large…), but also those of dependencies
+ * such as @fastify/send (412, 416), which have no `FST_` code.
  */
-function isFrameworkClientError(error: unknown): error is FrameworkClientError {
-  if (
-    !(error instanceof Error) ||
-    !("statusCode" in error) ||
-    !("code" in error)
-  ) {
-    return false;
+function asClientError(error: unknown): ClientError | undefined {
+  if (!(error instanceof Error) || !("statusCode" in error)) {
+    return undefined;
   }
-  const { statusCode, code } = error;
-  return (
-    typeof statusCode === "number" &&
-    statusCode >= 400 &&
-    statusCode < 500 &&
-    typeof code === "string" &&
-    code.startsWith("FST_")
-  );
+  const { statusCode } = error;
+  if (typeof statusCode !== "number" || statusCode < 400 || statusCode > 499) {
+    return undefined;
+  }
+  const code =
+    "code" in error && typeof error.code === "string" ? error.code : undefined;
+  return { statusCode, code, message: error.message };
+}
+
+/**
+ * Only Fastify's own messages are written for clients; any other error
+ * message may carry internal data and is never sent.
+ */
+function isFrameworkError(error: ClientError): boolean {
+  return error.code?.startsWith("FST_") ?? false;
 }
 
 /**
@@ -37,6 +45,31 @@ function isFrameworkClientError(error: unknown): error is FrameworkClientError {
  * nothing about what exists there.
  */
 const STATIC_FORBIDDEN_PATH = "FST_STATIC_FORBIDDEN_PATH";
+
+function handleClientError(
+  error: ClientError,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): FastifyReply {
+  // A warning, without stack trace: client mistakes must not flood the
+  // error logs and hide real failures.
+  request.log.warn(
+    { statusCode: error.statusCode, code: error.code },
+    `Client error: ${error.message}`,
+  );
+  if (error.code === STATIC_FORBIDDEN_PATH || error.statusCode === 404) {
+    return sendProblem(reply, createProblem("NOT_FOUND", 404));
+  }
+  // A single code for any invalid input, malformed JSON included (TC-00.21).
+  return sendProblem(
+    reply,
+    createProblem(
+      "VALIDATION_ERROR",
+      error.statusCode,
+      isFrameworkError(error) ? error.message : undefined,
+    ),
+  );
+}
 
 function handleError(
   error: unknown,
@@ -54,27 +87,43 @@ function handleError(
   }
 
   if (error instanceof RequestValidationError) {
+    request.log.warn(`Invalid request: ${error.message}`);
     return sendProblem(
       reply,
       createProblem("VALIDATION_ERROR", 400, error.message),
     );
   }
 
-  if (isFrameworkClientError(error)) {
-    if (error.code === STATIC_FORBIDDEN_PATH || error.statusCode === 404) {
-      return sendProblem(reply, createProblem("NOT_FOUND", 404));
-    }
-    // A single code for any invalid input, malformed JSON included (TC-00.21).
-    return sendProblem(
-      reply,
-      createProblem("VALIDATION_ERROR", error.statusCode, error.message),
-    );
+  const clientError = asClientError(error);
+  if (clientError !== undefined) {
+    return handleClientError(clientError, request, reply);
   }
 
   // Unexpected failure: full details in the logs only, generic answer.
   request.log.error({ err: error }, "Unhandled error");
   return sendProblem(reply, createProblem("INTERNAL_ERROR", 500));
 }
+
+/**
+ * Errors raised by Fastify before routing (malformed URL encoding…) bypass
+ * the error handler: they get the same Problem Details answer, without
+ * echoing the offending URL.
+ */
+export const frameworkErrors: NonNullable<
+  FastifyServerOptions["frameworkErrors"]
+> = (error, request, reply) => {
+  const clientError = asClientError(error);
+  if (clientError === undefined) {
+    request.log.error({ err: error }, "Framework error");
+    sendProblem(reply, createProblem("INTERNAL_ERROR", 500));
+    return;
+  }
+  request.log.warn(
+    { statusCode: clientError.statusCode, code: clientError.code },
+    "Client error before routing",
+  );
+  sendProblem(reply, createProblem("VALIDATION_ERROR", clientError.statusCode));
+};
 
 /** Problem Details answer for a request matching no route. */
 export function sendNotFound(reply: FastifyReply): FastifyReply {

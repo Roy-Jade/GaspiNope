@@ -21,7 +21,13 @@ export function App() {
 
   return (
     <main>
-      <h1>{fr.appName}</h1>
+      {/* <wbr> lets the title wrap between its two words when the text is
+          enlarged, without adding any character to its accessible name. */}
+      <h1>
+        {fr.appNameParts[0]}
+        <wbr />
+        {fr.appNameParts[1]}
+      </h1>
       {/* Rendered from the first paint with its waiting text: a live region
           added later may not be announced (iOS VoiceOver). */}
       <p role="status">{fr.serverStatus[status]}</p>

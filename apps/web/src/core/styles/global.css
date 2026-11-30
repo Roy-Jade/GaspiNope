@@ -29,6 +29,12 @@
 
 body {
   margin: 0;
+  /* Safety net for enlarged text on narrow screens (WCAG 1.4.4, 1.4.10):
+     a word too long for its line breaks instead of scrolling the page
+     horizontally. Inherited by all text. Unprefixed in all three engines;
+     word-wrap is the legacy alias, kept for older WebKit. */
+  word-wrap: break-word;
+  overflow-wrap: break-word;
   background-color: var(--color-background);
   color: var(--color-text);
 }

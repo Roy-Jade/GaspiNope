@@ -16,27 +16,43 @@ export const MIGRATIONS_FOLDER = fileURLToPath(
 );
 
 /**
+ * Migrations only go forward (decision after review pass 1): a mistake is
+ * fixed by a new migration, never by rolling back. A `down` function would
+ * be dead, untested code, so a migration exporting one is refused.
+ */
+type ForwardMigration = Omit<Migration, "down">;
+
+/**
  * Kysely's SQLite dialect does not run migrations in a transaction: a
  * migration failing halfway would leave its first statements applied.
  * Each migration is therefore wrapped in its own transaction, so a failing
  * one leaves no trace while the previous ones stay applied.
+ *
+ * Accepted limit: Kysely records a migration as applied just after its
+ * transaction commits, so a crash at that exact moment would leave it
+ * applied but unrecorded.
  */
-class TransactionalMigrationProvider implements MigrationProvider {
+class ForwardTransactionalMigrationProvider implements MigrationProvider {
   readonly #inner: MigrationProvider;
 
   constructor(inner: MigrationProvider) {
     this.#inner = inner;
   }
 
-  async getMigrations(): Promise<Record<string, Migration>> {
+  async getMigrations(): Promise<Record<string, ForwardMigration>> {
     const migrations = await this.#inner.getMigrations();
     return Object.fromEntries(
-      Object.entries(migrations).map(([name, migration]) => [
-        name,
-        {
+      Object.entries(migrations).map(([name, migration]) => {
+        if (migration.down !== undefined) {
+          throw new Error(
+            `Migration ${name} exports a down function: migrations are forward-only`,
+          );
+        }
+        const forward: ForwardMigration = {
           up: (db) => db.transaction().execute((trx) => migration.up(trx)),
-        },
-      ]),
+        };
+        return [name, forward];
+      }),
     );
   }
 }
@@ -51,7 +67,7 @@ export async function migrateToLatest(
 ): Promise<void> {
   const migrator = new Migrator({
     db,
-    provider: new TransactionalMigrationProvider(
+    provider: new ForwardTransactionalMigrationProvider(
       new FileMigrationProvider({
         fs,
         path,

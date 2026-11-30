@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "./app.ts";
 import type { Config } from "./core/config/config.ts";
@@ -18,6 +20,9 @@ export async function startServer(
   config: Config,
   options: StartServerOptions = {},
 ): Promise<FastifyInstance> {
+  // SQLite creates the file, not its folder: a fresh install (or a fresh
+  // clone with the .env.example path) would otherwise fail to start.
+  await mkdir(dirname(resolve(config.databasePath)), { recursive: true });
   const db = openDatabase(config.databasePath);
 
   let app: FastifyInstance;

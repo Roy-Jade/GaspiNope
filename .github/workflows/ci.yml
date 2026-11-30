@@ -1,0 +1,140 @@
+# Continuous integration (decision 40): checks every pull request towards
+# main, and main itself after each merge. Each job below runs in parallel on
+# a fresh virtual machine ("runner"). Their names are the status checks that
+# the main branch ruleset will require (decision 45).
+name: CI
+
+# When the workflow runs.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Least privilege: the automatic GITHUB_TOKEN can only read the repository.
+# Even a compromised step could not push code or edit the pull request.
+# (Never use the "pull_request_target" trigger: it would grant write access
+# and secrets to code coming from a fork.)
+permissions:
+  contents: read
+
+# One run at a time per pull request (or branch). A new push to a pull
+# request cancels the run made obsolete by it. On main, runs are never
+# cancelled: each merge gets its full verification.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Formatting, lint and types: fast, static checks.
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Gets the code of the commit being checked.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No git credentials left on disk: no later step needs them.
+          persist-credentials: false
+      - name: Set up Node and pnpm
+        uses: ./.github/actions/setup
+      - name: Check formatting (Prettier)
+        run: pnpm format:check
+      - name: Lint (ESLint, no warning tolerated)
+        run: pnpm lint
+      - name: Check types (TypeScript)
+        run: pnpm typecheck
+
+  # Unit and integration tests (Vitest), real SQLite included.
+  unit:
+    name: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node and pnpm
+        uses: ./.github/actions/setup
+      - name: Run the unit and integration tests
+        run: pnpm test
+
+  # End-to-end tests (Playwright). The "matrix" starts this job three times
+  # in parallel, once per browser engine; the job names become
+  # "e2e (chromium)", "e2e (webkit)" and "e2e (firefox)".
+  e2e:
+    name: e2e (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Let the other engines finish when one fails: knowing whether a bug
+      # is specific to one engine is valuable.
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit, firefox]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node and pnpm
+        uses: ./.github/actions/setup
+
+      # The browser binaries are cached per engine and Playwright version:
+      # a Playwright update changes the key, hence a fresh download.
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(pnpm --filter @gaspinope/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Cache the Playwright browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}
+
+      # Downloads the browser if the cache missed (skipped otherwise), and
+      # always installs the Linux system libraries it needs (--with-deps):
+      # those live outside the cached folder.
+      - name: Install the browser and its system dependencies
+        run: pnpm --filter @gaspinope/web exec playwright install --with-deps ${{ matrix.browser }}
+
+      # Builds the front and starts the real Fastify server (webServer of
+      # playwright.config.ts), then runs the tests on this engine only.
+      - name: Run the end-to-end tests
+        run: pnpm test:e2e --project=${{ matrix.browser }}
+
+      # On failure, keeps the HTML report and traces (downloadable from the
+      # run's summary page for 7 days) to understand what happened.
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
+
+  # Known vulnerabilities in the dependencies (decision 42): fails on "high"
+  # and "critical" advisories (production and development dependencies);
+  # lower severities are only listed in the log.
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm audit only reads pnpm-lock.yaml: no need to install anything.
+      - name: Set up Node and pnpm
+        uses: ./.github/actions/setup
+        with:
+          install: "false"
+      - name: List all advisories (informative)
+        run: pnpm audit || true
+      - name: Fail on high or critical advisories
+        run: pnpm audit --audit-level high
