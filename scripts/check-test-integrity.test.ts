@@ -340,17 +340,26 @@ describe("check-test-integrity (after review pass 1)", () => {
     expect(result.output).not.toContain("node_modules/pkg/x.test.ts");
   });
 
-  // TC-00.75
-  it("warns without failing when .gitignore files changed", async () => {
+  // TC-00.75 (user decision 2026-11-30: a .gitignore change is blocking)
+  it("fails when a .gitignore is modified or added", async () => {
     await sandbox.write(".gitignore", "node_modules/\n*.test.ts\n");
     await sandbox.write("apps/web/.gitignore", "dist/\n");
 
     const result = sandbox.check();
 
-    expect(result.code).toBe(0);
-    expect(result.output).toMatch(/warning/i);
+    expect(result.code).toBe(1);
     expect(result.output).toMatch(statusLine("modified", ".gitignore"));
     expect(result.output).toMatch(statusLine("added", "apps/web/.gitignore"));
+  });
+
+  // TC-00.75 (user decision 2026-11-30: a .gitignore change is blocking)
+  it("fails when the root .gitignore is deleted", async () => {
+    await sandbox.remove(".gitignore");
+
+    const result = sandbox.check();
+
+    expect(result.code).toBe(1);
+    expect(result.output).toMatch(statusLine("deleted", ".gitignore"));
   });
 
   // TC-00.76
