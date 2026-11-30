@@ -13,22 +13,22 @@
 // (skip-worktree, assume-unchanged) fail the check on protected files;
 // untracked files are only hidden by the repository's own .gitignore files,
 // never by .git/info/exclude or a global core.excludesFile (both invisible
-// to a reviewer).
+// to a reviewer); git replace objects are disabled for every git call; the
+// content of protected files is compared to the reference without git
+// filters (a local "clean" filter could make git see the reference content).
+//
+// Threat model (decision after review pass 2): an agent drifting from its
+// rules, not an attacker expert in git. The CI, which runs the committed
+// tests on a fresh clone, is the second line of defence.
 //
 // Exit codes: 0 = no protected file changed, 1 = protected files changed,
 // 2 = usage error or unknown reference.
 
 import { spawnSync } from "node:child_process";
-import { matchesGlob } from "node:path";
+import { lstatSync } from "node:fs";
+import { join, matchesGlob, posix } from "node:path";
 
 const PROTECTED_FILES_LIST = ".protected-files";
-
-/**
- * Always protected, whatever `.protected-files` says (user decision
- * 2026-11-30): a .gitignore decides which untracked files this check sees,
- * so changing one could hide a new test file.
- */
-const BUILT_IN_PROTECTED_PATTERNS = ["**/.gitignore"];
 
 /** Basename of the ignore files of the repository. */
 const GITIGNORE = ".gitignore";
@@ -92,9 +92,30 @@ interface GitResult {
   stderr: string;
 }
 
+/**
+ * Environment of every git call. Replace objects (`git replace`) would let
+ * a local, unreviewed object stand in for the reference commit, one of its
+ * blobs or its `.protected-files`.
+ */
+const GIT_ENV: NodeJS.ProcessEnv = {
+  ...process.env,
+  GIT_NO_REPLACE_OBJECTS: "1",
+};
+
 /** Runs git; a non-zero exit is returned, not thrown (see `git()`). */
-function tryGit(args: readonly string[], cwd?: string): GitResult {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+function tryGit(
+  args: readonly string[],
+  cwd?: string,
+  input?: string,
+): GitResult {
+  const result = spawnSync("git", args, {
+    cwd,
+    input,
+    encoding: "utf8",
+    env: GIT_ENV,
+    // Large repositories: `ls-files` / `ls-tree` output can exceed 1 MiB.
+    maxBuffer: 256 * 1024 * 1024,
+  });
   if (result.error !== undefined) {
     throw result.error;
   }
@@ -190,14 +211,131 @@ function listChanges(commit: string, root: string): Change[] {
   );
   // New .gitignore files are listed with no exclusion at all: one could
   // otherwise ignore itself (a nested .gitignore containing ".gitignore").
-  const untrackedGitignores = splitNul(
-    git(["ls-files", "--others", "-z", "--", `:(glob)**/${GITIGNORE}`], root),
+  // Those inside a folder ignored by the repository (tool caches under
+  // node_modules/…) are left out, like any other file there.
+  const untrackedGitignores = withoutIgnoredFolders(
+    splitNul(
+      git(["ls-files", "--others", "-z", "--", `:(glob)**/${GITIGNORE}`], root),
+    ),
+    root,
   );
   for (const path of new Set([...untracked, ...untrackedGitignores])) {
     changes.push({ status: "added", path });
   }
 
   return changes.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Keeps the files whose folder is not ignored by the repository's .gitignore
+ * files. `git check-ignore` also applies .git/info/exclude and the global
+ * excludes file: the latter is switched off, and a match whose source is not
+ * a .gitignore of the working tree (i.e. .git/info/exclude) does not count.
+ * The folder is checked without a trailing slash, so that its own
+ * .gitignore (which could ignore everything, itself included) does not
+ * apply to it; parent folders' rules do.
+ */
+function withoutIgnoredFolders(
+  paths: readonly string[],
+  root: string,
+): string[] {
+  const folders = [
+    ...new Set(
+      paths.map((path) => posix.dirname(path)).filter((dir) => dir !== "."),
+    ),
+  ];
+  if (folders.length === 0) {
+    return [...paths];
+  }
+  const result = tryGit(
+    [
+      "-c",
+      "core.excludesFile=/dev/null",
+      "check-ignore",
+      "--no-index",
+      "--verbose",
+      "--non-matching",
+      "--stdin",
+      "-z",
+    ],
+    root,
+    folders.map((folder) => `${folder}\0`).join(""),
+  );
+  // Exit code 1 only means "nothing ignored"; anything else is an error.
+  if (!result.ok && result.stdout === "") {
+    if (result.stderr.trim() !== "") {
+      throw new Error(`git check-ignore failed: ${result.stderr.trim()}`);
+    }
+    return [...paths];
+  }
+  // Records of four NUL-terminated fields: source, line, pattern, path.
+  const fields = result.stdout.split("\0");
+  const ignoredFolders = new Set<string>();
+  for (let index = 0; index + 3 < fields.length; index += 4) {
+    const source = fields[index] ?? "";
+    const pattern = fields[index + 2] ?? "";
+    const folder = fields[index + 3] ?? "";
+    const fromRepositoryGitignore =
+      (source === GITIGNORE || source.endsWith(`/${GITIGNORE}`)) &&
+      !source.startsWith(".git/") &&
+      !posix.isAbsolute(source);
+    if (fromRepositoryGitignore && !pattern.startsWith("!")) {
+      ignoredFolders.add(folder);
+    }
+  }
+  return paths.filter((path) => !ignoredFolders.has(posix.dirname(path)));
+}
+
+/**
+ * Protected files of the reference whose working-tree content differs, read
+ * without git filters (`hash-object --no-filters`): attributes and filters
+ * configured locally cannot make a weakened file look unchanged.
+ */
+function listContentChanges(
+  commit: string,
+  root: string,
+  patterns: readonly string[],
+): Change[] {
+  const referenceBlobs = new Map<string, string>();
+  for (const entry of splitNul(git(["ls-tree", "-r", "-z", commit], root))) {
+    // "<mode> <type> <hash>\t<path>"; only regular files are compared
+    // (symlinks and submodules are covered by `git diff`).
+    const tab = entry.indexOf("\t");
+    const [mode, type, hash] = entry.slice(0, tab).split(" ");
+    const path = entry.slice(tab + 1);
+    if (
+      type === "blob" &&
+      (mode === "100644" || mode === "100755") &&
+      hash !== undefined &&
+      matchesAny(path, patterns)
+    ) {
+      referenceBlobs.set(path, hash);
+    }
+  }
+
+  const present = [...referenceBlobs.keys()].filter((path) => {
+    try {
+      return lstatSync(join(root, path)).isFile();
+    } catch {
+      // Missing: reported as deleted by `git diff`.
+      return false;
+    }
+  });
+
+  const changes: Change[] = [];
+  const BATCH = 500;
+  for (let start = 0; start < present.length; start += BATCH) {
+    const batch = present.slice(start, start + BATCH);
+    const hashes = git(["hash-object", "--no-filters", "--", ...batch], root)
+      .split("\n")
+      .filter((line) => line !== "");
+    batch.forEach((path, position) => {
+      if (hashes[position] !== referenceBlobs.get(path)) {
+        changes.push({ status: "modified", path });
+      }
+    });
+  }
+  return changes;
 }
 
 /**
@@ -270,11 +408,16 @@ function run(args: readonly string[]): number {
 
   const root = git(["rev-parse", "--show-toplevel"]).trim();
   const commit = resolveCommit(ref, root);
-  const patterns = [
-    ...readPatterns(commit, root),
-    ...BUILT_IN_PROTECTED_PATTERNS,
-  ];
+  // Patterns come only from the reference's .protected-files (single source).
+  const patterns = readPatterns(commit, root);
   const changes = listChanges(commit, root);
+  const reported = new Set(changes.map((change) => change.path));
+  for (const change of listContentChanges(commit, root, patterns)) {
+    if (!reported.has(change.path)) {
+      changes.push(change);
+    }
+  }
+  changes.sort((a, b) => a.path.localeCompare(b.path));
   const flaggedProtected = listFlaggedFiles(root).filter((file) =>
     matchesAny(file.path, patterns),
   );

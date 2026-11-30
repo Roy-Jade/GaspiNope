@@ -18,9 +18,13 @@ on:
 permissions:
   contents: read
 
-# One run at a time per pull request (or branch). A new push to a pull
-# request cancels the run made obsolete by it. On main, runs are never
-# cancelled: each merge gets its full verification.
+# One run at a time per pull request (or branch). On a pull request, a new
+# push cancels the run in progress, made obsolete by it.
+# On main, a run in progress is never cancelled; but GitHub keeps at most
+# one *pending* run per group: if several merges land while a run is in
+# progress, only the latest one waits, the intermediate ones are cancelled.
+# The latest commit of main is therefore always verified, not necessarily
+# every merge.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

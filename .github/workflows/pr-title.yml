@@ -34,9 +34,11 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
           # type(optional-scope)!: description
-          # Types of docs/conventions/git.md. The 72-character limit is not
-          # enforced: Dependabot's grouped titles are longer.
-          pattern='^(feat|fix|test|refactor|docs|chore|build|ci|perf)(\([a-z0-9-]+\))?!?: [^ ].*[^.]$'
+          # The description starts with a non-space and does not end with a
+          # period; a single character ("fix: a") is accepted.
+          # Types of docs/conventions/git.md. The 72-character limit is only a
+          # recommendation there (Dependabot's grouped titles are longer).
+          pattern='^(feat|fix|test|refactor|docs|chore|build|ci|perf)(\([a-z0-9-]+\))?!?: ([^ .]|[^ ].*[^.])$'
           if [[ "$TITLE" =~ $pattern ]]; then
             echo "Valid title: $TITLE"
           else
