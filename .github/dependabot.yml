@@ -1,0 +1,42 @@
+# Dependabot (decision 44): opens pull requests to update the dependencies.
+# Each pull request goes through the CI like any other.
+version: 2
+
+updates:
+  # npm packages (Dependabot reads pnpm-lock.yaml and the pnpm workspace,
+  # catalogs included, from the root directory).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Same supply-chain precaution as pnpm's minimumReleaseAge (decision 5):
+    # ignore versions published less than 3 days ago.
+    cooldown:
+      default-days: 3
+    # Minor and patch updates together in a single pull request; each major
+    # update (possible breaking changes) gets its own.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # Pull request titles in Conventional Commits, e.g.
+    # "build(deps): bump the minor-and-patch group…".
+    commit-message:
+      prefix: build
+      include: scope
+
+  # Versions (pinned SHAs) of the actions used by the workflows.
+  - package-ecosystem: github-actions
+    # "/" also covers .github/workflows/ and the local action of .github/actions/.
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: ci
+      include: scope

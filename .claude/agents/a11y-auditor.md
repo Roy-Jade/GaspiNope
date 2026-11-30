@@ -27,6 +27,7 @@ Lis `CLAUDE.md`, `docs/conventions/ui.md`, `docs/conventions/testing.md`, `docs/
 
 ```markdown
 ## Checklist manuelle iPhone (VoiceOver)
+
 - [ ] Parcours … : chaque élément est annoncé avec son rôle et un libellé explicite.
 - [ ] …
 ```

