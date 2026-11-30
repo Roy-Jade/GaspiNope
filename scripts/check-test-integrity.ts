@@ -23,6 +23,16 @@ import { matchesGlob } from "node:path";
 
 const PROTECTED_FILES_LIST = ".protected-files";
 
+/**
+ * Always protected, whatever `.protected-files` says (user decision
+ * 2026-11-30): a .gitignore decides which untracked files this check sees,
+ * so changing one could hide a new test file.
+ */
+const BUILT_IN_PROTECTED_PATTERNS = ["**/.gitignore"];
+
+/** Basename of the ignore files of the repository. */
+const GITIGNORE = ".gitignore";
+
 /** Not protected, but worth a reviewer's look when they change (decision 39). */
 const SENSITIVE_PATTERNS = [
   "**/eslint.config.*",
@@ -30,8 +40,6 @@ const SENSITIVE_PATTERNS = [
   "**/package.json",
   "pnpm-workspace.yaml",
   ".github/**",
-  // Can hide untracked files from this check.
-  "**/.gitignore",
   // Ambient declarations can silence type errors.
   "types/**",
   // Can exclude files from the formatting check.
@@ -180,7 +188,12 @@ function listChanges(commit: string, root: string): Change[] {
       root,
     ),
   );
-  for (const path of untracked) {
+  // New .gitignore files are listed with no exclusion at all: one could
+  // otherwise ignore itself (a nested .gitignore containing ".gitignore").
+  const untrackedGitignores = splitNul(
+    git(["ls-files", "--others", "-z", "--", `:(glob)**/${GITIGNORE}`], root),
+  );
+  for (const path of new Set([...untracked, ...untrackedGitignores])) {
     changes.push({ status: "added", path });
   }
 
@@ -257,7 +270,10 @@ function run(args: readonly string[]): number {
 
   const root = git(["rev-parse", "--show-toplevel"]).trim();
   const commit = resolveCommit(ref, root);
-  const patterns = readPatterns(commit, root);
+  const patterns = [
+    ...readPatterns(commit, root),
+    ...BUILT_IN_PROTECTED_PATTERNS,
+  ];
   const changes = listChanges(commit, root);
   const flaggedProtected = listFlaggedFiles(root).filter((file) =>
     matchesAny(file.path, patterns),

@@ -40,19 +40,69 @@ Bloquants restants : 0. Importants : 1 (A-1.1). Prêt pour clôture : oui, sous 
 
 Limite : les mesures et tests automatisés tournent sous Playwright WebKit, qui n'est pas Safari iOS. Le comportement réel de VoiceOver et du zoom de texte Safari reste à confirmer par la checklist ci-dessous.
 
+## Passe 2 — 2026-11-30
+
+Commit audité : `49b00a8` (branche `block/00-foundation`) ; changements depuis la passe 1 : `git diff 3fea87e -- apps/web`. A-1.2 à A-1.5 sont reportés au premier bloc d'interface (décision prise) et ne sont pas repris comme constats.
+
+### Ce qui a été vérifié
+
+- **Tests automatisés** : `pnpm test:e2e` — 48/48 verts (16 par moteur : Chromium « Pixel 7 », WebKit « iPhone 15 », Firefox 393 px), dont TC-00.85 (délai réel d'environ 10 s attendu, puis « Serveur indisponible »), TC-00.86 (ni défilement horizontal ni titre coupé à 320 px / 200 %), TC-00.87 (nom accessible du `h1` exactement « GaspiNope » à 320 px / 200 %), TC-00.88 (mot de 60 caractères replié). axe toujours sans violation (TC-00.42, clair et sombre, disponible et indisponible).
+- **A-1.1, mesures propres** (script Playwright jetable, supprimé ensuite ; build de production servi par `vite preview`, réponse santé simulée ; taille de texte racine forcée) — résultats identiques dans Chromium, WebKit et Firefox :
+
+  | Largeur | Texte | `scrollWidth` page | `h1` contenu / boîte | Rendu du titre                                                                    |
+  | ------- | ----- | ------------------ | -------------------- | --------------------------------------------------------------------------------- |
+  | 320 px  | 100 % | 320 = 320          | 288 / 288            | une ligne                                                                         |
+  | 320 px  | 200 % | 320 = 320          | 256 / 256            | « Gaspi » / « Nope », coupure à `<wbr>`                                           |
+  | 375 px  | 200 % | 375 = 375          | 311 / 311            | « Gaspi » / « Nope », coupure à `<wbr>`                                           |
+  | 375 px  | 300 % | 375 = 375          | 279 / 279            | « Gaspi » / « Nope », coupure à `<wbr>`                                           |
+  | 393 px  | 200 % | 393 = 393          | 329 / 329            | une ligne (326 px de texte pour 329 px)                                           |
+  | 393 px  | 300 % | 393 = 393          | 297 / 297            | « Gaspi » / « Nope », coupure à `<wbr>`                                           |
+  | 320 px  | 300 % | 320 = 320          | 224 / 224            | 4 lignes : chaque moitié coupée au milieu par `overflow-wrap` (filet de sécurité) |
+
+  Aucun défilement horizontal, aucun texte rogné, dans tous les cas. Le cas 320 px / 300 % va au-delà de l'exigence (200 %, 1.4.4) et ne correspond à aucun iPhone pris en charge par un iOS récent (375 px minimum) : la coupure en milieu de mot y est le comportement attendu du filet, sans perte d'information.
+
+- **Nom accessible du titre** : arbre d'accessibilité (instantané ARIA Playwright) identique dans les 3 moteurs : `heading "GaspiNope" [level=1]`. `<wbr>` n'ajoute ni espace ni caractère ; le texte est toujours dans `fr.ts` (`appNameParts`), pas en dur. `<title>` inchangé. La restitution réelle par VoiceOver iOS (un seul élément lu « GaspiNope », pas « Gaspi » puis « Nope ») reste à confirmer sur l'appareil, voir la checklist.
+- **CSS global** : `word-wrap` puis `overflow-wrap: break-word` sur `body`, hérité par tout le texte, ordre correct (la propriété standard l'emporte). Pris en charge sans préfixe par les 3 moteurs. Pas d'effet sur le contraste, le mode sombre ni l'espacement (1.4.12).
+- **Annonce du délai dépassé** (4.1.3) : la même région `role="status"`, présente dès le premier rendu, passe de « Vérification du serveur… » à « Serveur indisponible » au bout de 10 s ; aucune région ajoutée ou recréée, un seul changement de texte, donc une seule annonce polie. Après le délai, la requête est annulée (`AbortSignal.timeout`) : pas de second changement d'état tardif si le serveur finit par répondre (le résultat est définitif, et le composant ignore toute réponse après démontage). L'état reste porté par le texte (1.4.1). Pas de limite de temps imposée à l'utilisateur (2.2.1 non concerné : c'est le délai d'attente de l'application, pas un temps de lecture ou d'action).
+- **Non-régression** : structure (`main`, un `h1`, ordre de lecture), langue, titre, `viewport`, contrastes, mode sombre, unités relatives : inchangés et vérifiés par les tests. Aucun élément interactif ajouté.
+
+### Bloquant
+
+Aucun.
+
+### Important
+
+Aucun. **A-1.1 est résolu** : la page ne défile plus horizontalement et le titre n'est plus rogné à 200 % (et à 300 % sur les largeurs d'iPhone réelles), dans les 3 moteurs ; le nom accessible est conservé ; le cas est couvert par TC-00.86 à TC-00.88.
+
+### Mineur
+
+- [A-2.1] `apps/web/src/core/styles/global.css:32-37` — **Le filet `overflow-wrap: break-word` ne protège pas les éléments flexibles ou de grille.** `break-word` ne réduit pas la largeur minimale intrinsèque (`min-content`) d'un élément ; or un enfant de conteneur `flex`/`grid` ne descend pas sous cette largeur (`min-width: auto`). Mesuré (script jetable, 320 px) : un mot de 60 caractères dans une rangée `display: flex` (texte + bouton) produit un `scrollWidth` de 455 à 459 px dans les 3 moteurs avec `break-word`, contre 320 px avec `overflow-wrap: anywhere`. Rien à corriger sur la page actuelle (flux en bloc uniquement, TC-00.88 vert), mais le premier bloc d'interface mettra très probablement des noms de produits dans des rangées flexibles (nom + bouton d'action) : c'est exactement le cas que le commentaire du CSS présente comme couvert (« Inherited by all text »). Piste, au choix du premier bloc d'interface : `min-width: 0` sur les éléments flexibles qui portent du texte libre, ou `overflow-wrap: anywhere` sur ces éléments (Safari ≥ 15.4) ; et un cas e2e de type TC-00.88 dans une rangée flexible réelle (1.4.10). Préciser au passage le commentaire du CSS pour ne pas laisser croire à une protection générale.
+
+### Remarque hors accessibilité (pour la revue)
+
+`AbortSignal.timeout` (Safari iOS ≥ 16, Chrome ≥ 103, Firefox ≥ 100) est appelé dans le `try` de `apps/web/src/core/api/health.ts` : sur un navigateur qui ne le connaît pas, l'exception est absorbée et la page affiche « Serveur indisponible » alors que le serveur répond. Sans incidence si la cible est iOS 16 ou plus ; à confirmer avec la cible navigateurs du projet.
+
+### Verdict
+
+Bloquants restants : 0. Importants : 0 (A-1.1 résolu). Mineurs : 1 (A-2.1, point d'attention pour le premier bloc d'interface). Prêt pour clôture : **oui**.
+
+Limite : mesures et tests sous Playwright WebKit, qui n'est pas Safari iOS ; la taille de texte est simulée par la taille de police racine, pas par le zoom de texte « Aa » de Safari ni par Dynamic Type. La checklist ci-dessous reste à passer sur un iPhone réel.
+
 ## Checklist manuelle iPhone (VoiceOver)
 
-À faire sur un iPhone réel, Safari, page servie par le serveur Fastify (build de production).
+À faire sur un iPhone réel, Safari, page servie par le serveur Fastify (build de production). Mise à jour en passe 2.
 
 - [ ] Ouverture de la page avec VoiceOver actif : le titre de page « GaspiNope » est annoncé, puis la lecture continue (balayage vers la droite) sur « GaspiNope, en-tête de niveau 1 », puis sur le texte d'état.
+- [ ] Titre d'un seul tenant : l'en-tête est lu en **un seul** élément, « GaspiNope », prononcé comme un mot, et non « Gaspi » puis « Nope » sur deux balayages (vérifier aussi avec le zoom de texte à 200 %, quand le titre est visuellement sur deux lignes).
 - [ ] Langue : la synthèse vocale lit la page avec la voix française (pas d'accent anglais sur « Serveur disponible »).
 - [ ] « Vérification du serveur… » : les points de suspension ne sont pas lus littéralement (« points de suspension ») ou, s'ils le sont, c'est jugé acceptable.
 - [ ] Annonce de l'état : recharger la page avec VoiceOver actif ; le passage de « Vérification du serveur… » à « Serveur disponible » est annoncé automatiquement, une seule fois, sans interrompre la lecture du titre de façon gênante.
 - [ ] Serveur arrêté (ou Wi-Fi coupé) puis rechargement : « Serveur indisponible » est annoncé automatiquement.
+- [ ] Serveur figé (par ex. `kill -STOP <pid>` du processus Fastify, puis rechargement ; `kill -CONT <pid>` ensuite) : « Vérification du serveur… » reste affiché environ 10 s, puis « Serveur indisponible » est annoncé automatiquement, une seule fois ; aucune annonce supplémentaire après la reprise du serveur.
 - [ ] Rotor « Titres » : un seul titre, « GaspiNope », niveau 1. Rotor « Repères » : un repère « principal ».
 - [ ] Mode sombre (Réglages > Luminosité) : fond sombre et texte clair dès le chargement, sans flash blanc ; le texte reste lisible.
 - [ ] « Augmenter le contraste » (Réglages > Accessibilité > Affichage et taille du texte) activé : le texte reste lisible en clair et en sombre.
-- [ ] Zoom de texte Safari (menu « Aa », jusqu'à 300 %) : le texte grandit, aucun contenu n'est coupé et la page ne défile pas horizontalement (aujourd'hui en échec attendu tant que A-1.1 n'est pas corrigé, en particulier sur un écran de 375 px).
+- [ ] Zoom de texte Safari (menu « Aa », jusqu'à 300 %) : le texte grandit, le titre passe sur deux lignes « Gaspi » / « Nope » sans être coupé au milieu d'un mot, aucun contenu n'est rogné et la page ne défile pas horizontalement. Si possible sur un écran de 375 px (iPhone SE 2/3, 12/13 mini), le plus exigeant.
 - [ ] Zoom au pincement : autorisé et fonctionnel.
 - [ ] Rotation en paysage : la taille du texte ne change pas brutalement et rien ne déborde.
 - [ ] **Limite connue (décidée)** : le réglage système « Taille du texte » (Dynamic Type) n'est **pas** suivi par la page pour l'instant ; seul le zoom de texte de Safari l'est. Prise en charge reportée au premier bloc d'interface (`-apple-system-body`). Vérifier simplement que l'activation des grandes tailles Dynamic Type ne casse rien.

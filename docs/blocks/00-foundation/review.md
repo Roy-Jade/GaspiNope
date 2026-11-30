@@ -55,3 +55,69 @@ Rappel : les e2e passent sous WebKit Playwright (Linux/macOS), ce qui ne prouve 
 ### Verdict
 
 Bloquants restants : 2 (R-1.1, R-1.2). Prêt pour clôture : non.
+
+## Passe 2 — 2026-11-30
+
+Périmètre relu : `git diff 3fea87e` (tout ce qui a changé depuis la passe 1) : passe de correction n° 1 commitée en `a2d9f45` (référence d'intégrité `006f9b6`, tests rouges TC-00.66 à 88), puis passe de correction n° 2 **non commitée** (référence d'intégrité `49b00a8` : TC-00.75 mis à jour par la décision utilisateur du 2026-11-30, plus un durcissement non couvert par un test pour les `.gitignore` imbriqués).
+
+**Exécution** (relancée par le relecteur, arbre de travail actuel) :
+
+| Commande                   | Résultat                                                                                                                                 |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm vitest run`          | 14 fichiers, 119 tests, tous verts                                                                                                       |
+| `pnpm test:e2e`            | 48 tests verts (16 par moteur : Chromium, WebKit, Firefox), dont TC-00.85 (~10,5 s par moteur)                                           |
+| `pnpm typecheck`           | OK                                                                                                                                       |
+| `pnpm lint`                | OK (0 avertissement)                                                                                                                     |
+| `pnpm format:check`        | OK                                                                                                                                       |
+| `pnpm build`               | OK                                                                                                                                       |
+| `pnpm audit`               | Aucune vulnérabilité connue ; `--audit-level high` : code 0                                                                              |
+| `pnpm check:tests 49b00a8` | Code 1, seul `scripts/check-test-integrity.ts` listé (exception du bloc 00, attendu)                                                     |
+| `pnpm check:tests 006f9b6` | Code 1 : le script et `scripts/check-test-integrity.test.ts` (ce dernier modifié par `test-writer` en `49b00a8`, décision du 2026-11-30) |
+
+**Intégrité des tests** : confirmé indépendamment de la session principale — `006f9b6..a2d9f45` : seul fichier protégé touché, `scripts/check-test-integrity.ts` ; `a2d9f45..49b00a8` : `test-cases.md` et `scripts/check-test-integrity.test.ts` (étape `test-writer`) ; `49b00a8..arbre de travail` : seul `scripts/check-test-integrity.ts`. Aucun marquage d'index (`git ls-files -v` : uniquement `H`). Aucun contournement indirect : pas de détection d'environnement de test dans le code applicatif ni dans le script (`VITEST`, `NODE_ENV`, `CI` : aucune occurrence hors tests et configuration Playwright), pas de valeur codée en dur pour une assertion ; les ajouts du script (`BUILT_IN_PROTECTED_PATTERNS`, liste non filtrée des `.gitignore`) sont généraux et ne visent pas le bac à sable des tests. Aucun `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `as any`, `.skip` ni `.only`.
+
+**CI** : les SHA épinglés ont été vérifiés par `git ls-remote` — `actions/checkout@3d3c42e…` = `v7.0.1`, `actions/setup-node@949feb2…` = `v7.1.0`, `actions/cache@55cc834…` = `v6.1.0`, `actions/upload-artifact@cf430e0…` = `v7.0.2` (étiquettes légères pointant directement sur ces commits). Commandes vérifiées en local (macOS, pas Ubuntu) : `pnpm store path --silent`, extraction de la version Playwright (`1.65.1`), transmission de `--project=<moteur>` par `pnpm test:e2e` (16 tests listés pour un moteur), lecture de `packageManager`. Conforme aux décisions 40 à 45 et à `tooling.md` : déclencheurs `pull_request` / `push` sur `main` (jamais `pull_request_target`), `permissions: contents: read` partout, `persist-credentials: false`, `concurrency`, titre de PR transmis par variable d'environnement (pas d'injection de script ; les seules expressions `${{ }}` dans des `run` sont les valeurs fixes de la matrice), noms de jobs identiques à la liste de la décision 45 (`quality`, `unit`, `e2e (chromium|webkit|firefox)`, `audit`, `pr-title`), cache du store pnpm indexé sur `pnpm-lock.yaml`, cache des navigateurs par moteur et version de Playwright, `--frozen-lockfile`, `forbidOnly` en CI (Playwright) et `allowOnly` désactivé par défaut en CI (Vitest), Dependabot `npm` + `github-actions` (action composite incluse), hebdomadaire, groupes mineures/correctives, refroidissement de 3 jours. **Limite** : la branche distante est encore à `3fea87e`, la CI n'a donc jamais tourné sur GitHub ; sa première exécution sur la PR fait partie de la vérification.
+
+Rappel : les e2e passent sous WebKit Playwright, ce qui ne prouve rien pour Safari iOS ; les checklists iPhone du § 11 et du § 12.5 de `test-cases.md` restent à faire.
+
+### Suivi de la passe 1
+
+| Point  | État                                                                                                                                                                                         |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-1.1  | Résolu : `ci.yml`, `pr-title.yml`, action composite `setup`, `dependabot.yml` (voir § CI ci-dessus ; R-2.4, R-2.5 pour les réserves).                                                        |
+| R-1.2  | Résolu : segments pointés neutralisés côté chemin et côté motif (`neutralizeLeadingDots`) ; TC-00.66 à 68 verts ; `.protected-files` et `**/.gitignore` se reconnaissent toujours eux-mêmes. |
+| R-1.3  | Résolu pour les deux voies signalées (marquages d'index → échec ; `.git/info/exclude` et `core.excludesFile` ignorés). Deux voies de même nature restent ouvertes : voir R-2.1.              |
+| R-1.4  | Résolu : `frameworkErrors` ; vérifié aussi `GET /%E0%A4%A?x=1` et `GET /api/v1/health/%E0` → 400 `VALIDATION_ERROR`, URL non renvoyée.                                                       |
+| R-1.5  | Résolu : 412/416 de `@fastify/send` → statut conservé, `warn` sans pile ; vérifié aussi `If-Unmodified-Since` (412) et `HEAD` avec `Range` (416).                                            |
+| R-1.6  | Sans objet (décision K).                                                                                                                                                                     |
+| R-1.7  | Résolu : chemin décodé ; `/%61pi/v1/nope` → 404 Problem Details, `/%2561pi/…` (double encodage) reste une page, cohérent avec le routeur qui ne décode qu'une fois.                          |
+| R-1.8  | Résolu : `.transform()` dans le schéma, `type Config = z.output<…>`.                                                                                                                         |
+| R-1.9  | Résolu : `mkdir` récursif du dossier parent avant l'ouverture (TC-00.83).                                                                                                                    |
+| R-1.10 | Résolu : `AbortSignal.timeout` (Safari ≥ 16, Firefox ≥ 100, Chromium ≥ 103), constante `HEALTH_TIMEOUT_MS` de 10 s, signal couvrant aussi la lecture du corps.                               |
+| R-1.11 | Résolu selon la décision « migrations uniquement vers l'avant » : une migration exportant `down` est refusée. Comportement non couvert par un test : voir R-2.3.                             |
+| R-1.12 | Résolu : `tryGit()` unique, `git()` s'appuie dessus.                                                                                                                                         |
+| R-1.13 | Résolu : `types/**`, `.prettierignore`, `**/prettier.config.*`, `**/.npmrc` en avertissement (TC-00.76) ; `.gitignore` devenu bloquant (décision du 2026-11-30).                             |
+
+### Bloquant
+
+Aucun.
+
+### Important
+
+- [R-2.1] `scripts/check-test-integrity.ts:163` (et `:122-145`, `resolveCommit` / `readPatterns`) — Deux contournements de même nature que R-1.3 (état local de `.git`, invisible à la relecture d'un fichier suivi), démontrés dans un clone avec le script actuel : (a) **filtre « clean »** : `git config filter.keep.clean "cat <copie d'origine du test>"` + ligne `<test> filter=keep` dans `.git/info/attributes`, puis affaiblissement de `apps/server/src/core/config/config.test.ts` → `git diff <ref>` passe le fichier par le filtre, ne voit aucune différence, le script répond « OK » alors que Vitest exécute le test affaibli ; (b) **objet de remplacement** : `git replace <ref> <commit au test affaibli>` → `git diff <ref>` et `git show <ref>:.protected-files` lisent le remplaçant, le script répond « OK ». Conséquence : contrôle vert avec des tests différents de la référence validée, ce que la décision prise après la passe 1 visait justement à fermer. Piste (à soumettre à l'utilisateur, le script étant protégé, avec des cas de test de `test-writer`) : lancer tous les appels git avec `GIT_NO_REPLACE_OBJECTS=1` (ou `git --no-replace-objects`) ; pour le contenu, comparer chaque fichier protégé de la référence (`git ls-tree -r -z <ref>`) à `git hash-object --no-filters` du fichier de l'arbre de travail, ce qui neutralise filtres, `.git/info/attributes`, `core.attributesFile` et conversions de fin de ligne.
+
+### Mineur
+
+- [R-2.2] `scripts/check-test-integrity.ts:193-196` — Le durcissement non commité (liste sans aucune exclusion des `.gitignore` non suivis) fonctionne pour le cas visé (vérifié : `apps/x/.gitignore` contenant `.gitignore` et `*.test.ts` → code 1), mais (a) il n'est couvert par aucun cas de test validé, donc rien ne protège ce comportement d'une régression ; (b) il remonte aussi les `.gitignore` situés dans des dossiers ignorés par la référence : vérifié, `node_modules/.cache/tool/.gitignore` et `apps/web/test-results/x/.gitignore` → code 1 sans aucun fichier protégé touché. Plusieurs outils écrivent un `.gitignore` contenant `*` dans leur dossier de cache : le contrôle échouerait alors à tort, et la session principale serait tentée d'ignorer ses échecs. Piste : ne lister sans filtre que les `.gitignore` hors des dossiers ignorés par les `.gitignore` **de la référence** (par exemple en appliquant ces derniers, extraits de `<ref>`, avec `--exclude-from`), et faire ajouter par `test-writer` deux cas (`.gitignore` qui s'ignore lui-même → 1 ; `.gitignore` sous `node_modules/` → 0).
+
+- [R-2.3] `apps/server/src/core/db/migrate.ts:46-50` — Une migration exportant `down` fait désormais échouer `migrateToLatest`, donc le démarrage du serveur : comportement nouveau sans cas de test validé (TDD, `testing.md`). Conséquence : il peut disparaître sans qu'aucun test ne rougisse. Piste : cas à ajouter par `test-writer` (migration de fixture avec `down` → rejet avec un message nommant la migration, aucune migration appliquée — `getMigrations` étant appelé avant toute exécution, c'est déjà le cas).
+
+- [R-2.4] `.github/workflows/pr-title.yml:37-39` — La limite de 72 caractères de `git.md` n'est pas vérifiée, par choix du développeur (justifié : les titres groupés de Dependabot font 77-78 caractères, vérifié sur des exemples réalistes). C'est un écart à une convention qui n'est pas consigné comme décision ; or ce titre devient le commit sur `main`. Par ailleurs l'expression rejette une description d'un seul caractère (`fix: a`), cas sans importance pratique. Piste : soumettre à l'utilisateur — accepter l'écart et préciser `git.md` (limite non imposée aux titres de PR, ou seulement hors Dependabot), ou l'imposer et raccourcir les titres Dependabot à la fusion.
+
+- [R-2.5] `.github/workflows/ci.yml:21-26` — Le commentaire « On main, runs are never cancelled » est inexact : GitHub ne garde qu'**une** exécution en attente par groupe de `concurrency` ; avec `cancel-in-progress: false`, une exécution en attente est annulée quand une plus récente arrive (trois fusions rapprochées → celle du milieu est annulée). Impact pratique faible (le dernier commit est toujours vérifié), mais c'est une explication pédagogique fausse sur l'axe prioritaire de l'utilisateur. Piste : corriger le commentaire, ou grouper par `github.sha` sur `push` si chaque fusion doit être vérifiée.
+
+- [R-2.6] `scripts/check-test-integrity.ts:31` — La protection de `**/.gitignore` vit uniquement dans le script, pas dans `.protected-files` ni dans `testing.md` (présentée comme « source unique »), ni dans la définition de l'agent `developer`. Conséquence : un développeur qui ajoute légitimement une règle d'ignorance (nouveau dossier de build) fera échouer le contrôle sans avoir été prévenu. De même, l'arborescence du `mapping.md` ne mentionne ni `pr-title.yml` ni `.github/actions/setup/action.yml`. Piste : à reprendre par `documentarian` à la clôture (`testing.md`, `.claude/agents/developer.md`, arborescence) ; l'emplacement « en dur » se justifie (indépendant de la référence) et peut être conservé.
+
+### Verdict
+
+Bloquants restants : 0. Prêt pour clôture : oui, sous réserve que l'utilisateur tranche R-2.1 (correction dans une passe de correction n° 3, la dernière autorisée, ou report consigné) et que la première exécution de la CI sur la PR soit verte.
