@@ -66,13 +66,13 @@ Points à confirmer : `AbortSignal.timeout` exige Safari iOS ≥ 16 (sinon la pa
 
 ## Vérifications manuelles
 
-Aucun résultat fourni à la clôture : **toutes restent à faire**.
+Résultats consignés avant fusion (2026-12-13).
 
-- [ ] **Première exécution de la CI sur la PR** : 7 vérifications (`quality`, `unit`, `e2e (chromium)`, `e2e (webkit)`, `e2e (firefox)`, `audit`, `pr-title`) vertes, avec ces noms ; titre non conforme → `pr-title` rouge ; second push → run précédent annulé ; cache Playwright réutilisé au second run (`test-cases.md` § 11).
-- [ ] **Dependabot et pnpm 12** : premières PR groupées comme prévu ; _Insights → Dependency graph_ lit le lockfile pnpm 12 (sinon repli pnpm 11, à décider) ; `pnpm --version` = 12.23.0, `node --version` = 26.x.
+- [x] **Première exécution de la CI sur la PR** (utilisateur) : les 7 vérifications (`quality`, `unit`, `e2e (chromium)`, `e2e (webkit)`, `e2e (firefox)`, `audit`, `pr-title`) apparaissent avec ces noms et passent ; titre non conforme → `pr-title` rouge, titre rétabli → vert ; second push → run précédent annulé ; cache Playwright restauré au second run.
+- [x] **Environnement de développement** (session principale, clone neuf de la branche) : `pnpm install --frozen-lockfile` avec pnpm 12.23.0, `pnpm dev` démarre Vite et le serveur, santé OK en direct et via le proxy `/api`, logs lisibles, dossier de la base créé automatiquement ; seul avertissement : dossier du front compilé absent (attendu en développement). `pnpm --version` = 12.23.0 et `node --version` = 26.13 sur le poste de l'utilisateur. Extensions VS Code non vérifiées.
+- [x] **iPhone réel, Safari** (utilisateur, réseau local, build de production puis Vite + serveur) : checklists du § 11, du § 12.5 de `test-cases.md` et VoiceOver de `a11y-audit.md` parcourues « au mieux » ; résultats jugés convenables, aucune anomalie signalée. Le détail point par point n'a pas été consigné.
+- [ ] **Dependabot et pnpm 12** (après fusion : la configuration doit être sur `main`) : premières PR groupées comme prévu ; _Insights → Dependency graph_ lit le lockfile pnpm 12 (sinon repli pnpm 11, à décider).
 - [ ] **Ruleset de `main`** après fusion (décision 45, [architecture/ci.md](../../architecture/ci.md)) : push direct et force-push refusés, squash seul, branche supprimée après fusion.
-- [ ] **Environnement de développement** (§ 11) : `pnpm dev`, `.env` pris en compte, extensions VS Code.
-- [ ] **iPhone réel, Safari** : checklists du § 11 et du § 12.5 de `test-cases.md`, et checklist VoiceOver de `a11y-audit.md`. Les e2e WebKit de Playwright ne prouvent rien pour Safari iOS.
 
 ## Suite
 
