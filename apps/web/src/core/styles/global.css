@@ -1,0 +1,46 @@
+/* Global styles: native CSS, relative units so that text follows the
+   browser's text size setting, light and dark schemes. */
+
+:root {
+  color-scheme: light dark;
+  --color-background: #ffffff;
+  --color-text: #1b1b1b;
+  --space-m: 1rem;
+
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+  /* Keep the user's text size on iOS when rotating the device. */
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #121212;
+    --color-text: #f1f1f1;
+  }
+}
+
+body {
+  margin: 0;
+  /* Safety net for enlarged text on narrow screens (WCAG 1.4.4, 1.4.10):
+     a word too long for its line breaks instead of scrolling the page
+     horizontally. Inherited by all text. Unprefixed in all three engines;
+     word-wrap is the legacy alias, kept for older WebKit. */
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  background-color: var(--color-background);
+  color: var(--color-text);
+}
+
+main {
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: var(--space-m);
+}

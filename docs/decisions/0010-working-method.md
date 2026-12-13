@@ -4,6 +4,7 @@
 - **Date** : 2026-11-28
 
 ## Décision
+
 - **Rôles** : le code est à Claude, les décisions techniques à l'utilisateur, la réflexion est commune.
 - **Blocs** : le travail avance par blocs, généralement une fonctionnalité par bloc, validés un à un.
 - **TDD** : pour chaque bloc, cartographie → établissement des cas de test → validation par l'utilisateur → code.
@@ -13,4 +14,5 @@
 - **Documentation** : dossier `docs/` indexé, pour que chaque agent ne lise que ce qui le concerne.
 
 ## Conséquences
+
 Le détail opérationnel est dans [../conventions/workflow.md](../conventions/workflow.md).

@@ -30,12 +30,15 @@ Examine les changements du bloc (`git diff main...HEAD` et modifications non com
 ## Passe N — AAAA-MM-JJ
 
 ### Bloquant
+
 - [R-N.1] `chemin/fichier.ts:42` — problème, conséquence, piste de correction.
 
 ### Important
+
 ### Mineur
 
 ### Verdict
+
 Bloquants restants : X. Prêt pour clôture : oui / non.
 ```
 

@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Environment: never commit real values (see .env.example)
+.env
+.env.*
+!.env.example
+
+# Local SQLite databases (and WAL / shared-memory side files)
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Test reports
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Caches and logs
+.eslintcache
+*.log
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store

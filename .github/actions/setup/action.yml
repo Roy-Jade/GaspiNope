@@ -1,0 +1,59 @@
+# Local "composite" action: a reusable list of steps, called by every job of
+# ci.yml with `uses: ./.github/actions/setup`. It avoids repeating the same
+# setup in each job. The repository must already be checked out (a local
+# action is read from the checked-out files).
+name: Setup Node and pnpm
+description: Installs Node (version from .nvmrc), pnpm (version from package.json) and, optionally, the dependencies.
+
+inputs:
+  install:
+    description: Whether to install the workspace dependencies.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    # Node version read from .nvmrc: the same file as on the developer's
+    # machine, a single place to bump it.
+    - name: Set up Node
+      # Third-party actions are pinned by full commit SHA (decision 41): a tag
+      # such as v7 can be moved to other code, a SHA cannot. The comment keeps
+      # the human-readable version; Dependabot updates both.
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .nvmrc
+
+    # pnpm 12 is installed with npm, exactly as on the developer's machine.
+    # Neither Corepack (no longer shipped with Node >= 25) nor pnpm 10's
+    # self-switching can install pnpm 12: its npm package downloads the
+    # native binary in an install script, which pnpm 10 does not run.
+    # The version comes from the "packageManager" field of package.json
+    # ("pnpm@12.23.0"), so it is never duplicated here.
+    - name: Install pnpm
+      shell: bash
+      run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+
+    # pnpm keeps every downloaded package in a "store". Caching it between
+    # runs avoids downloading all dependencies again. The key changes when
+    # the lockfile changes; restore-keys falls back to the latest cache of
+    # this OS (only the missing packages are then downloaded).
+    - name: Locate the pnpm store
+      if: inputs.install == 'true'
+      id: pnpm-store
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache the pnpm store
+      if: inputs.install == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-store-${{ runner.os }}-
+
+    # --frozen-lockfile: fail instead of silently updating pnpm-lock.yaml
+    # if it does not match the package.json files.
+    - name: Install dependencies
+      if: inputs.install == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile
