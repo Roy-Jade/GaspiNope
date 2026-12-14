@@ -32,6 +32,7 @@ Utilisée par chaque job de `ci.yml` (après `actions/checkout`) : Node depuis `
 - Écosystèmes `npm` (lit `pnpm-lock.yaml` et le catalogue) et `github-actions` (workflows et action composite).
 - Hebdomadaire ; refroidissement de 3 jours (aligné sur `minimumReleaseAge`) ; mises à jour mineures et correctives groupées (`minor-and-patch`), majeures séparées.
 - Titres préfixés `build(deps)` (npm) et `ci(deps)` (actions), conformes à `pr-title`.
+- Le graphe de dépendances (_Insights → Dependency graph_) est **désactivé par défaut** : l'activer à la main (_Settings → Advanced Security_). Il lit bien le lockfile pnpm 12 (vérifié le 2026-12-14).
 
 ## Protection de `main` (manuelle, après la première exécution de la CI)
 
