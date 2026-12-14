@@ -71,8 +71,8 @@ Résultats consignés avant fusion (2026-12-13).
 - [x] **Première exécution de la CI sur la PR** (utilisateur) : les 7 vérifications (`quality`, `unit`, `e2e (chromium)`, `e2e (webkit)`, `e2e (firefox)`, `audit`, `pr-title`) apparaissent avec ces noms et passent ; titre non conforme → `pr-title` rouge, titre rétabli → vert ; second push → run précédent annulé ; cache Playwright restauré au second run.
 - [x] **Environnement de développement** (session principale, clone neuf de la branche) : `pnpm install --frozen-lockfile` avec pnpm 12.23.0, `pnpm dev` démarre Vite et le serveur, santé OK en direct et via le proxy `/api`, logs lisibles, dossier de la base créé automatiquement ; seul avertissement : dossier du front compilé absent (attendu en développement). `pnpm --version` = 12.23.0 et `node --version` = 26.13 sur le poste de l'utilisateur. Extensions VS Code non vérifiées.
 - [x] **iPhone réel, Safari** (utilisateur, réseau local, build de production puis Vite + serveur) : checklists du § 11, du § 12.5 de `test-cases.md` et VoiceOver de `a11y-audit.md` parcourues « au mieux » ; résultats jugés convenables, aucune anomalie signalée. Le détail point par point n'a pas été consigné.
-- [ ] **Dependabot et pnpm 12** (après fusion : la configuration doit être sur `main`) : premières PR groupées comme prévu ; _Insights → Dependency graph_ lit le lockfile pnpm 12 (sinon repli pnpm 11, à décider).
-- [ ] **Ruleset de `main`** après fusion (décision 45, [architecture/ci.md](../../architecture/ci.md)) : push direct et force-push refusés, squash seul, branche supprimée après fusion.
+- [x] **Dependabot et pnpm 12** (utilisateur, 2026-12-14) : deux premières PR groupées comme prévu (`minor-and-patch` côté actions GitHub, 9 mises à jour côté npm) ; _Dependency graph_, désactivé par défaut, activé à la main : 430 dépendances lues, lockfile pnpm 12 compris (pas de repli pnpm 11).
+- [x] **Ruleset de `main`** (utilisateur, 2026-12-14 ; décision 45, [architecture/ci.md](../../architecture/ci.md)) : push direct refusé (vérifié). Force-push, squash seul et suppression de la branche après fusion : non testés séparément, ils relèvent du même ruleset.
 
 ## Suite
 
