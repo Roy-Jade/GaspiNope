@@ -6,4 +6,4 @@ Suivi des stocks de consommables d'un foyer : produits, dates de péremption, em
 - Client mobile en PWA (iOS, Android, desktop).
 - Données confinées au foyer, aucun coût serveur externe.
 
-> Projet en cours d'initialisation. Documentation : [docs/README.md](docs/README.md)
+> Projet en cours d'initialisation. Documentation : [docs/README.md](docs/README.md).
