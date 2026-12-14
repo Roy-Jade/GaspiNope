@@ -4,7 +4,7 @@ packages:
 
 # Versions shared by several workspace packages: bump them once here.
 catalog:
-  "@types/node": ^26.6.0
+  "@types/node": ^26.6.12
   # typescript-eslint supports TypeScript >=4.8.4 <6.1.0: stay on 6.0.x.
   typescript: ~6.0.3
   vitest: ^5.1.2
